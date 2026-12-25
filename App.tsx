@@ -1,153 +1,2510 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, TextInput, Image, Alert, Linking, BackHandler, Platform } from 'react-native';
+import {
+  SafeAreaView,
+  ScrollView,
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  Image,
+  Alert,
+  Linking,
+  BackHandler,
+  Platform,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { COLORS, LEVEL_COLORS, RADIUS } from './src/theme';
+import {
+  APK_DOWNLOAD_URL,
+  DEFAULT_VIDEO_ID,
+  Move,
+  achievementLevels,
+  artLabels,
+  categories,
+  exerciseVideoFor,
+  galleryPhotos,
+  moves,
+  photoByArt,
+  photoCreditByArt,
+} from './src/data/exercises';
 
-type Tab = 'home'|'library'|'photos'|'routine'|'music'|'progress'|'profile';
-type Move={id:string;name:string;category:string;level:string;focus:string;artKey:string;description:string;steps:string[];safety:string;videoQuery:string;loadGuide:string};
-const artLabels:Record<string,string>={legs:'SENTADILLA',hip:'BISAGRA DE CADERA',upper:'PRESS',back:'REMO',carry:'TRANSPORTE',power:'POTENCIA',mobility:'CONTROL DEL TRONCO',lunge:'ZANCADA'};
-const photoByArt:Record<string,string>={
- legs:'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Kettlebell_Front_Squat_4_Full.jpg/960px-Kettlebell_Front_Squat_4_Full.jpg',
- hip:'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Kettlebell_workout.jpg/960px-Kettlebell_workout.jpg',
- upper:'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Kettlebell_workout.jpg/960px-Kettlebell_workout.jpg',
- back:'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Kettlebell_workout.jpg/960px-Kettlebell_workout.jpg',
- carry:'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Kettlebell_workout.jpg/960px-Kettlebell_workout.jpg',
- power:'https://upload.wikimedia.org/wikipedia/commons/0/00/Kettlebells_for_a_workout.jpg',
- mobility:'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Turkish_Get_Up.jpg/960px-Turkish_Get_Up.jpg',
- lunge:'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Kettlebell_workout.jpg/960px-Kettlebell_workout.jpg'
-};
-const photoCreditByArt:Record<string,string>={
- legs:'Foto: Taco Fleur · CC BY-SA 4.0',
- hip:'Foto: Rafaelqcn · CC BY-SA 4.0',
- upper:'Foto: Rafaelqcn · CC BY-SA 4.0',
- back:'Foto: Rafaelqcn · CC BY-SA 4.0',
- carry:'Foto: Rafaelqcn · CC BY-SA 4.0',
- power:'Foto: Lululemon Athletica · CC BY 2.0',
- mobility:'Foto: Robertwilson009 · CC BY-SA 4.0',
- lunge:'Foto: Rafaelqcn · CC BY-SA 4.0'
-};
-function MovementArt({move,large=false,compact=false}:{move:Move;large?:boolean;compact?:boolean}){
- return <View style={[s.artPanel,large&&s.artPanelLarge,compact&&s.artPanelCompact]}>
-  <Image source={{uri:photoByArt[move.artKey]||photoByArt.power}} style={s.realExercisePhoto} resizeMode="cover"/>
-  <View style={s.photoShade}/>
-  <Image source={require('./assets/icon.png')} style={[s.exerciseLogo,compact&&s.exerciseLogoCompact]} resizeMode="contain"/>
-  {!compact&&<Text style={s.photoReference}>FOTO DE REFERENCIA</Text>}
-  {!compact&&<Text style={s.photoTitle}>{move.name.toUpperCase()}</Text>}
-  {!compact&&<Text style={s.photoCredit}>{photoCreditByArt[move.artKey]||'Wikimedia Commons · licencia indicada en la fuente'}</Text>}
- </View>
-}
-const raw:[string,string,string,string,string][]=[
-['Sentadilla goblet','Piernas','Principiante','Piernas y tronco','legs'],['Sentadilla sumo','Piernas','Principiante','Piernas','legs'],['Sentadilla frontal','Piernas','Intermedio','Piernas y tronco','legs'],['Sentadilla frontal doble','Piernas','Avanzado','Piernas y tronco','legs'],['Sentadilla con pausa','Piernas','Intermedio','Piernas','legs'],['Sentadilla a caja','Piernas','Principiante','Piernas','legs'],['Sentadilla dividida','Piernas','Intermedio','Piernas','legs'],['Sentadilla búlgara','Piernas','Avanzado','Piernas y equilibrio','legs'],['Sentadilla pistol asistida','Piernas','Avanzado','Piernas y equilibrio','legs'],['Sentadilla overhead','Piernas','Avanzado','Piernas y hombros','legs'],
-['Peso muerto','Cadera','Principiante','Cadera y piernas','hip'],['Peso muerto sumo','Cadera','Principiante','Cadera','hip'],['Peso muerto rumano','Cadera','Intermedio','Isquiotibiales y cadera','hip'],['Peso muerto a una pierna','Cadera','Avanzado','Cadera y equilibrio','hip'],['Peso muerto maleta','Cadera','Intermedio','Cadera y tronco','hip'],['Peso muerto con postura escalonada','Cadera','Intermedio','Cadera','hip'],['Buenos días','Cadera','Intermedio','Cadera','hip'],['Puente de glúteos','Cadera','Principiante','Glúteos','hip'],['Hip thrust','Cadera','Principiante','Glúteos','hip'],['Bisagra de cadera','Cadera','Principiante','Cadera','hip'],
-['Swing a dos manos','Potencia','Avanzado','Cadera y potencia','power'],['Swing a una mano','Potencia','Avanzado','Cadera y tronco','power'],['Swing alterno','Potencia','Avanzado','Cadera y coordinación','power'],['Swing mano a mano','Potencia','Avanzado','Cadera y coordinación','power'],['Swing dead-stop','Potencia','Avanzado','Cadera','power'],['Clean','Potencia','Avanzado','Cadera y hombros','power'],['Clean doble','Potencia','Avanzado','Cadera y hombros','power'],['Snatch','Potencia','Avanzado','Cuerpo completo','power'],['High pull','Potencia','Avanzado','Espalda y cadera','power'],['Clean y press','Potencia','Avanzado','Cuerpo completo','power'],
-['Press estricto','Hombros y brazos','Intermedio','Hombros y tronco','upper'],['Press a una mano','Hombros y brazos','Intermedio','Hombros','upper'],['Press doble','Hombros y brazos','Avanzado','Hombros','upper'],['Push press','Hombros y brazos','Avanzado','Hombros y piernas','upper'],['Press bottoms-up','Hombros y brazos','Avanzado','Estabilidad del hombro','upper'],['Press Arnold','Hombros y brazos','Intermedio','Hombros','upper'],['Elevación lateral','Hombros y brazos','Intermedio','Hombros','upper'],['Elevación frontal','Hombros y brazos','Intermedio','Hombros','upper'],['Curl de bíceps','Hombros y brazos','Principiante','Bíceps','upper'],['Curl martillo','Hombros y brazos','Principiante','Brazos','upper'],['Extensión de tríceps','Hombros y brazos','Intermedio','Tríceps','upper'],['Press francés en suelo','Hombros y brazos','Intermedio','Tríceps','upper'],
-['Remo a una mano','Espalda','Principiante','Espalda','back'],['Remo inclinado','Espalda','Intermedio','Espalda','back'],['Remo doble','Espalda','Intermedio','Espalda','back'],['Gorilla row','Espalda','Intermedio','Espalda y tronco','back'],['Renegade row','Espalda','Avanzado','Espalda y tronco','back'],['Remo con pausa','Espalda','Intermedio','Espalda','back'],['Pullover','Espalda','Intermedio','Espalda y pecho','back'],['Remo con apoyo','Espalda','Principiante','Espalda','back'],
-['Press de suelo a una mano','Pecho','Principiante','Pecho y tríceps','upper'],['Press de suelo doble','Pecho','Intermedio','Pecho','upper'],['Press de banca','Pecho','Intermedio','Pecho','upper'],['Press alterno en suelo','Pecho','Intermedio','Pecho','upper'],['Press de compresión','Pecho','Intermedio','Pecho','upper'],['Flexión con apoyo en kettlebell','Pecho','Avanzado','Pecho y tronco','upper'],
-['Giro ruso','Abdomen','Intermedio','Zona media','mobility'],['Sit-up','Abdomen','Intermedio','Abdomen','mobility'],['Crunch con peso','Abdomen','Intermedio','Abdomen','mobility'],['Dead bug','Abdomen','Principiante','Zona media','mobility'],['Arrastre en plancha','Abdomen','Avanzado','Zona media','mobility'],['Windmill','Abdomen','Avanzado','Zona media y hombros','mobility'],['Turkish get-up','Técnica','Avanzado','Cuerpo completo','mobility'],['Medio Turkish get-up','Técnica','Intermedio','Tronco y hombros','mobility'],['Inclinación lateral','Abdomen','Principiante','Oblicuos','mobility'],['Around the world','Abdomen','Principiante','Zona media','mobility'],['Halo','Movilidad','Intermedio','Control de hombros','mobility'],
-['Farmer carry','Transporte y agarre','Principiante','Agarre y estabilidad','carry'],['Suitcase carry','Transporte y agarre','Principiante','Agarre y tronco','carry'],['Doble farmer carry','Transporte y agarre','Intermedio','Agarre','carry'],['Front rack carry','Transporte y agarre','Intermedio','Tronco y hombros','carry'],['Overhead carry','Transporte y agarre','Avanzado','Hombros y tronco','carry'],['Bottoms-up carry','Transporte y agarre','Avanzado','Agarre y estabilidad','carry'],['Waiter walk','Transporte y agarre','Intermedio','Hombros y tronco','carry'],['Marcha en el sitio','Transporte y agarre','Principiante','Equilibrio','carry'],['Sujeción estática','Transporte y agarre','Principiante','Agarre','carry'],
-['Zancada hacia atrás','Zancadas','Intermedio','Piernas y equilibrio','lunge'],['Zancada hacia delante','Zancadas','Intermedio','Piernas','lunge'],['Zancada caminando','Zancadas','Intermedio','Piernas','lunge'],['Zancada lateral','Zancadas','Intermedio','Piernas','lunge'],['Zancada curtsy','Zancadas','Avanzado','Piernas y equilibrio','lunge'],['Zancada goblet atrás','Zancadas','Intermedio','Piernas','lunge'],['Zancada rack','Zancadas','Avanzado','Piernas y tronco','lunge'],['Zancada overhead','Zancadas','Avanzado','Piernas y hombros','lunge'],
-['Thruster','Combinaciones','Avanzado','Cuerpo completo','power'],['Clean y sentadilla','Combinaciones','Avanzado','Cuerpo completo','power'],['Swing y clean','Combinaciones','Avanzado','Cadera y hombros','power'],['Clean a sentadilla frontal','Combinaciones','Avanzado','Cuerpo completo','power'],['Snatch a sentadilla overhead','Combinaciones','Avanzado','Cuerpo completo','power'],['Kettlebell flow','Combinaciones','Avanzado','Coordinación','power'],['Complejo de kettlebell','Combinaciones','Avanzado','Cuerpo completo','power'],['Peso muerto y remo','Combinaciones','Intermedio','Cadera y espalda','back'],['Sentadilla y press','Combinaciones','Avanzado','Cuerpo completo','power'],['Marcha en rack','Transporte y agarre','Intermedio','Tronco y estabilidad','carry']
+type Tab = 'home' | 'library' | 'photos' | 'routine' | 'music' | 'progress' | 'profile';
+
+const HERO_IMG = require('./assets/hero-kettlebell.jpg');
+const RACK_IMG = require('./assets/kettlebell-rack.jpg');
+const MUSIC_IMG = require('./assets/music-pulse.jpg');
+const APP_ICON = require('./assets/icon.png');
+const ABS_FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
+
+const NAV_ITEMS: [Tab, string, string][] = [
+  ['home', 'Inicio', '⌂'],
+  ['library', 'Ejercicios', '▦'],
+  ['photos', 'Fotos', '▧'],
+  ['routine', 'Rutina', '◷'],
+  ['music', 'Música', '♫'],
+  ['progress', 'Progreso', '▲'],
+  ['profile', 'Perfil', '●'],
 ];
 
-function movementGuide(name:string,category:string,level:string){
- const n=name.toLowerCase();
- const load = level==='Avanzado'
-  ? 'Carga: no empieces con peso añadido. Aprende el patrón sin carga y con supervisión de una persona cualificada; usa una kettlebell ligera solo cuando controles cada fase.'
-  : level==='Intermedio'
-   ? 'Carga: empieza con una kettlebell ligera que puedas mover sin balancearte ni perder postura. Si no puedes completar repeticiones controladas, reduce el peso.'
-   : 'Carga: elige una kettlebell ligera o practica sin peso. Debes poder hacer todas las repeticiones con control y respiración continua.';
- let steps:string[]=[];
- if(/sentadilla/.test(n)){
-  steps=['Coloca los pies aproximadamente al ancho de hombros; ajusta la apertura a tu movilidad y mantén toda la planta apoyada.','Sostén la kettlebell pegada al pecho en posición goblet; si es frontal doble, deja que descanse de forma estable en rack.','Lleva la cadera hacia abajo y atrás mientras flexionas rodillas; mantén el tronco firme y las rodillas alineadas con los pies.','Baja solo hasta donde conserves talones apoyados y espalda neutra; empuja el suelo para volver a estar de pie sin bloquear con fuerza.'];
- } else if(/peso muerto|bisagra|buenos días/.test(n)){
-  steps=['Coloca la kettlebell debajo del centro del cuerpo y separa los pies a una distancia cómoda.','Flexiona ligeramente las rodillas y lleva la cadera hacia atrás; imagina que cierras una puerta con los glúteos.','Inclina el tronco desde la cadera manteniendo la espalda larga; acerca las manos a la carga sin encorvarte.','Empuja el suelo y lleva la cadera hacia delante para volver erguido; no tires con la espalda ni hiperextiendas al final.'];
- } else if(/swing/.test(n)){
-  steps=['Domina primero la bisagra de cadera sin peso y después el hike pass con una carga ligera, con espacio libre alrededor.','Coloca la kettlebell delante; inclina la cadera, toma el asa y llévala hacia atrás entre los muslos manteniendo brazos relajados.','Extiende la cadera con fuerza controlada para que la kettlebell flote; no levantes con los hombros ni conviertas el gesto en sentadilla.','Deja que la carga vuelva por su trayectoria, guía el asa entre los muslos y termina la repetición con una bisagra estable.'];
- } else if(/clean|snatch|high pull|thruster|flow|complejo/.test(n)){
-  steps=['Practica cada parte por separado y sin carga antes de unirlas; estos movimientos requieren coordinación y supervisión.','Coloca los pies firmes y genera el movimiento desde la cadera y las piernas, manteniendo la muñeca alineada.','Guía la kettlebell cerca del cuerpo y recibe el peso suavemente; evita que golpee el antebrazo o que el hombro se tuerza.','Completa la fase final con el tronco estable y baja la carga de forma controlada antes de repetir.'];
- } else if(/press|elevación|curl|extensión/.test(n)){
-  steps=['Ponte de pie o siéntate con apoyo estable, abdomen activo y hombros relajados.','Sujeta la kettlebell con muñeca recta y codo bajo control; empieza con una carga ligera.','Mueve la carga lentamente en el recorrido cómodo, sin impulso del tronco ni encoger los hombros.','Regresa despacio a la posición inicial y cambia de lado cuando corresponda; detente si aparece dolor.'];
- } else if(/remo|gorilla|renegade|pullover/.test(n)){
-  steps=['Adopta una postura estable; para el remo inclina la cadera con espalda larga y, si hace falta, apoya la mano libre.','Deja que el brazo con la kettlebell se extienda sin girar el tronco ni redondear la espalda.','Lleva el codo hacia la cadera manteniendo el hombro lejos de la oreja y la muñeca neutra.','Baja la carga lentamente; alterna lados y conserva la misma posición del tronco.'];
- } else if(/carry|walk|marcha|sujeción/.test(n)){
-  steps=['Ponte erguido con los pies separados al ancho de caderas y toma una carga que puedas sostener sin inclinarte.','Coloca la kettlebell en la posición indicada por el ejercicio; en variantes sobre la cabeza, practica primero sin peso y con supervisión.','Camina con pasos cortos y controlados, mirada al frente, hombros nivelados y abdomen activo.','Detente antes de perder la postura, baja la carga con cuidado y repite al otro lado si corresponde.'];
- } else if(/zancada/.test(n)){
-  steps=['Sujeta la kettlebell cerca del pecho o en la posición indicada; comienza sin carga para practicar el equilibrio.','Da un paso controlado en la dirección del ejercicio y apoya el pie completo.','Flexiona ambas rodillas dentro de un rango cómodo, manteniendo la rodilla delantera alineada con el pie y el tronco estable.','Empuja el suelo para regresar al centro; completa las repeticiones de un lado y cambia.'];
- } else if(/turkish|get-up|windmill|halo|around the world|giro ruso|sit-up|crunch|dead bug|plancha|inclinación lateral/.test(n)){
-  steps=['Prepara una superficie despejada y practica primero sin carga para conocer el recorrido y mantener el control.','Activa suavemente el abdomen y mueve el tronco desde una posición estable; evita tirar del cuello o forzar la zona lumbar.','Mantén la respiración fluida y controla cada transición; en ejercicios con carga, conserva la muñeca y el hombro alineados.','Regresa lentamente al inicio y detén el ejercicio si pierdes el control o notas molestias.'];
- } else if(/puente|hip thrust/.test(n)){
-  steps=['Acuéstate boca arriba con rodillas flexionadas y pies apoyados; coloca la carga acolchada y estable sobre la cadera solo si ya dominas la versión sin peso.','Activa el abdomen y empuja con los pies para elevar la cadera.','Sube hasta alinear hombros, cadera y rodillas sin arquear la zona lumbar.','Baja lentamente y repite; mantén la carga quieta y no la coloques directamente sobre el abdomen.'];
- } else if(/flexión|press de suelo|press de banca|press de compresión/.test(n)){
-  steps=['Acuéstate en una superficie firme y coloca los pies apoyados; usa una carga que puedas controlar con seguridad.','Alinea muñeca sobre codo y mantén los hombros apoyados y estables.','Empuja la kettlebell hacia arriba sin chocar las cargas ni bloquear bruscamente los codos.','Baja despacio hasta el rango cómodo; para las variantes de flexión, mantén el cuerpo en línea y usa apoyo estable.'];
- } else {
-  steps=['Prepara un espacio despejado y observa el recorrido completo del movimiento antes de empezar.','Colócate con los pies firmes y el tronco estable; ensaya primero sin carga para entender la coordinación.','Sujeta la kettlebell cerca del cuerpo y realiza el recorrido lentamente, sin rebotes ni movimientos bruscos.','Vuelve al inicio con control, respira de forma continua y repite solo mientras mantengas una técnica cómoda.'];
- }
- if(/una mano|a una mano|unilateral|alterno|alterno|maleta|suitcase/.test(n)) steps[3]+=' Repite el mismo número de veces con cada lado.';
- if(/doble/.test(n)) steps[1]+=' Usa dos cargas iguales y solo si puedes colocarlas y retirarlas con seguridad.';
- if(level!=='Avanzado') steps.push('Mantén una respiración continua durante todo el recorrido; evita contener el aire o acelerar para terminar más rápido.','Al finalizar, deja la kettlebell en el suelo con control, descansa y revisa que puedas mantener la misma postura antes de continuar.');
- return {steps,load};
+const QUICK_CATEGORIES = [
+  { category: 'Piernas', title: 'PIERNAS', subtitle: 'Fuerza y estabilidad', icon: '⬊' },
+  { category: 'Espalda', title: 'ESPALDA', subtitle: 'Control y postura', icon: '⬋' },
+  { category: 'Potencia', title: 'POTENCIA', subtitle: 'Técnica y cadera', icon: '↗' },
+  { category: 'Transporte y agarre', title: 'AGARRE', subtitle: 'Estabilidad total', icon: '↑' },
+];
+
+const TIMER_PRESETS = [
+  { label: 'Tabata 20/10', work: 20, rest: 10 },
+  { label: '30/30', work: 30, rest: 30 },
+  { label: '40/20', work: 40, rest: 20 },
+  { label: '45/15', work: 45, rest: 15 },
+];
+
+const LEVEL_FILTERS = ['Todos', 'Principiante', 'Intermedio', 'Avanzado'];
+
+function LevelBadge({ level }: { level: string }) {
+  const palette = LEVEL_COLORS[level] || LEVEL_COLORS.Intermedio;
+  return (
+    <View style={[s.levelBadge, { backgroundColor: palette.bg, borderColor: palette.border }]}>
+      <Text style={[s.levelBadgeText, { color: palette.text }]}>{level.toUpperCase()}</Text>
+    </View>
+  );
 }
 
-const moves:Move[]=raw.map((r,i)=>{const guide=movementGuide(r[0],r[1],r[2]);return {id:'m'+i,name:r[0],category:r[1],level:r[2],focus:r[3],artKey:r[4],description:`Guía paso a paso de ${r[0].toLowerCase()}. Aprende el patrón sin prisa y adapta el recorrido a tu movilidad.`,steps:guide.steps,loadGuide:guide.load,safety:r[2]==='Avanzado'?'Movimiento técnico: practícalo sin carga primero y aprende con supervisión cualificada.':'Empieza ligero o sin peso. Detente si aparece dolor, mareo o pierdes el control.',videoQuery:r[0]+' kettlebell exercise technique'};});
-const categories=['Todos',...Array.from(new Set(moves.map(m=>m.category)))];
-const achievementLevels=[{name:'Principiante',sessions:1,icon:'🌱',description:'Completa tu primera sesión'},{name:'Constante',sessions:3,icon:'⚡',description:'Acumula 3 sesiones'},{name:'Disciplinado',sessions:7,icon:'🔥',description:'Alcanza 7 sesiones'},{name:'Avanzado',sessions:15,icon:'🏅',description:'Completa 15 sesiones'},{name:'Élite',sessions:30,icon:'👑',description:'Llega a 30 sesiones'}];
-function exerciseVideoFor(move:Move):{id:string;title:string;note:string}|null{
- if(move.level==='Avanzado')return null;
- const n=move.name.toLowerCase();
- if(n==='sentadilla goblet')return {id:'sIX71MwChNg',title:'Sentadilla goblet · demostración',note:'Técnica de sentadilla goblet con kettlebell.'};
- if(/^peso muerto( sumo| rumano)?$/.test(n))return {id:'9eVB3V3YFcg',title:'Peso muerto con kettlebell · técnica base',note:'Referencia de bisagra de cadera y peso muerto.'};
- if(n==='remo a una mano')return {id:'21pQ0lN-LiI',title:'Remo a una mano · demostración',note:'Video específico de remo con kettlebell.'};
- if(n==='press estricto'||n==='press a una mano')return {id:'X-uFqWtjpGI',title:'Press por encima de la cabeza · demostración',note:'Referencia técnica para el press con kettlebell.'};
- if(n==='farmer carry')return {id:'ggKS4kcmmTg',title:'Farmer carry · demostración',note:'Video específico del transporte farmer con kettlebells.'};
- if(n==='zancada hacia delante')return {id:'ADiMgJhxM-Q',title:'Zancada con kettlebell · demostración',note:'Video de referencia para la zancada hacia delante.'};
- if(n==='halo')return {id:'Sci3lijQBmk',title:'Kettlebell halo · demostración',note:'Video específico del movimiento halo.'};
- return null;
+function MovementArt({
+  move,
+  large = false,
+  compact = false,
+}: {
+  move: Move;
+  large?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <View style={[s.artPanel, large && s.artPanelLarge, compact && s.artPanelCompact]}>
+      <Image
+        source={{ uri: photoByArt[move.artKey] || photoByArt.power }}
+        style={s.realExercisePhoto}
+        resizeMode="cover"
+      />
+      <View style={[s.photoShade, large && s.photoShadeLarge]} />
+      {!compact && (
+        <View style={s.artTopRow}>
+          <LevelBadge level={move.level} />
+          <Image source={APP_ICON} style={s.exerciseLogo} resizeMode="contain" />
+        </View>
+      )}
+      {!compact && (
+        <View style={s.artBottomBlock}>
+          <Text style={s.photoReference}>
+            {artLabels[move.artKey] || move.category.toUpperCase()} · REFERENCIA
+          </Text>
+          <Text style={[s.photoTitle, large && s.photoTitleLarge]} numberOfLines={2}>
+            {move.name}
+          </Text>
+          <Text style={s.photoCredit} numberOfLines={1}>
+            {photoCreditByArt[move.artKey] || 'Wikimedia Commons'}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
 }
 
-export default function App(){
- const [tab,setTab]=useState<Tab>('home');const [query,setQuery]=useState('');const [category,setCategory]=useState('Todos');const [selected,setSelected]=useState<Move|null>(null);const [name,setName]=useState('');const [logged,setLogged]=useState(false);const [profile,setProfile]=useState('');const [sessions,setSessions]=useState<string[]>([]);const [favorites,setFavorites]=useState<string[]>([]);const [routine,setRoutine]=useState<string[]>(['m0','m10','m41']);const [seconds,setSeconds]=useState(0);const [running,setRunning]=useState(false);const [timerMode,setTimerMode]=useState<'stopwatch'|'interval'>('stopwatch');const [workDuration,setWorkDuration]=useState(30);const [restDuration,setRestDuration]=useState(30);const [intervalRemaining,setIntervalRemaining]=useState(30);const [intervalPhase,setIntervalPhase]=useState<'work'|'rest'>('work');const [rounds,setRounds]=useState(0);const [soundEnabled,setSoundEnabled]=useState(true);const [videoId,setVideoId]=useState('7POHva6Rvgw');const [videoInput,setVideoInput]=useState('');const [loaded,setLoaded]=useState(false);
- const webHistoryReady=useRef(false);const webRouteRef=useRef('home|');const timerTickRef=useRef(0);const timerRemainderRef=useRef(0);
- useEffect(()=>{if(Platform.OS!=='web')return;const initial={ktbfx:true,tab:'home',selectedId:null};window.history.replaceState(initial,'',window.location.href);webRouteRef.current='home|';webHistoryReady.current=true;const onPopState=(event:PopStateEvent)=>{if(event.state?.ktbfx){const nextTab=event.state.tab||'home';const nextId=event.state.selectedId||'';webRouteRef.current=nextTab+'|'+nextId;setTab(nextTab);setSelected(nextId?moves.find(m=>m.id===nextId)||null:null);setQuery('');setCategory('Todos');}};window.addEventListener('popstate',onPopState);return()=>window.removeEventListener('popstate',onPopState);},[]);
- useEffect(()=>{if(Platform.OS!=='web'||!webHistoryReady.current)return;const route=tab+'|'+(selected?.id||'');if(route===webRouteRef.current)return;window.history.pushState({ktbfx:true,tab,selectedId:selected?.id||null},'',window.location.href);webRouteRef.current=route;},[tab,selected]);
- useEffect(()=>{if(Platform.OS==='web')return;const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(selected){setSelected(null);return true;}if(tab!=='home'){setTab('home');setQuery('');setCategory('Todos');return true;}return false;});return()=>subscription.remove();},[selected,tab]);
- useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('ktbfx-v2');if(raw){const d=JSON.parse(raw);setLogged(!!d.logged);setProfile(d.profile||'');setSessions(d.sessions||[]);setFavorites(d.favorites||[]);setRoutine(d.routine||['m0','m10','m41']);}}catch(e){}finally{setLoaded(true)}})()},[]);
- useEffect(()=>{if(loaded)AsyncStorage.setItem('ktbfx-v2',JSON.stringify({logged,profile,sessions,favorites,routine})).catch(()=>{});},[loaded,logged,profile,sessions,favorites,routine]);
- useEffect(()=>{if(!running){timerTickRef.current=0;timerRemainderRef.current=0;return;}timerTickRef.current=Date.now();const id=setInterval(()=>{const now=Date.now();const delta=Math.max(0,now-timerTickRef.current);timerTickRef.current=now;timerRemainderRef.current+=delta;const wholeSeconds=Math.floor(timerRemainderRef.current/1000);if(wholeSeconds<1)return;timerRemainderRef.current-=wholeSeconds*1000;if(timerMode==='stopwatch'){setSeconds(v=>v+wholeSeconds);return;}setIntervalRemaining(v=>{const left=v-wholeSeconds;if(left>0)return left;if(intervalPhase==='work'){setIntervalPhase('rest');if(soundEnabled){Speech.stop();Speech.speak('Termina el intervalo. Tiempo de descanso.',{language:'es-ES',rate:0.95});}return Math.max(0,restDuration+left);}setIntervalPhase('work');setRounds(n=>n+1);if(soundEnabled){Speech.stop();Speech.speak('Termina el descanso. Comienza la siguiente ronda.',{language:'es-ES',rate:0.95});}return Math.max(0,workDuration+left);});},200);return()=>clearInterval(id)},[running,timerMode,intervalPhase,restDuration,workDuration,soundEnabled]);
- const filtered=useMemo(()=>moves.filter(m=>(category==='Todos'||m.category===category)&&(m.name.toLowerCase().includes(query.toLowerCase())||m.focus.toLowerCase().includes(query.toLowerCase()))),[query,category]);
- const fmt=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
- const achievementIndex=achievementLevels.reduce((best,item,i)=>sessions.length>=item.sessions?i:best,-1);const currentAchievement=achievementIndex>=0?achievementLevels[achievementIndex]:null;const nextAchievement=achievementLevels[achievementIndex+1]||null;const achievementProgress=nextAchievement?Math.min(100,Math.round((sessions.length/(nextAchievement.sessions))*100)):100;
- const login=()=>{if(!name.trim()){Alert.alert('Escribe un nombre','Puedes usar un apodo. No necesitamos tu correo ni contraseña.');return;}setProfile(name.trim().slice(0,24));setLogged(true);};
- const logout=()=>{const finish=()=>{setLogged(false);setRunning(false);setSelected(null);setTab('home');setName('');Speech.stop();};if(Platform.OS==='web'){if(typeof window!=='undefined'&&window.confirm('¿Quieres cerrar sesión? Tu progreso y favoritos se conservarán en este dispositivo.'))finish();return;}Alert.alert('Cerrar sesión','¿Quieres salir de este perfil? Tu progreso y favoritos se conservarán.',[{text:'Cancelar',style:'cancel'},{text:'Cerrar sesión',style:'destructive',onPress:finish}]);};
- const complete=()=>{setSessions(v=>[new Date().toLocaleDateString(),...v]);setRunning(false);setSeconds(0);setTab('progress');Alert.alert('¡Entrenamiento guardado!','Tu sesión se añadió al historial de este dispositivo.');};
- const toggleFav=(id:string)=>setFavorites(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
- const playTabSound=()=>{if(Platform.OS!=='web'||typeof window==='undefined')return;try{const AudioCtx=(window as any).AudioContext||(window as any).webkitAudioContext;if(!AudioCtx)return;const ctx=new AudioCtx();const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(880,ctx.currentTime+0.07);gain.gain.setValueAtTime(0.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(0.07,ctx.currentTime+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.11);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.12);osc.onended=()=>{ctx.close().catch(()=>{});};}catch(e){}};
- const openExerciseVideo=(m:Move)=>setSelected(m);
- const card=(m:Move)=><View key={m.id} style={s.card}><Pressable onPress={()=>setSelected(m)}><MovementArt move={m}/><View style={s.pad}><Text style={s.kicker}>{m.category.toUpperCase()} · {m.level.toUpperCase()}</Text><Text style={s.cardTitle}>{m.name}</Text><Text style={s.muted}>{m.focus}</Text><Text style={s.red}>VER EJERCICIO  ›</Text></View></Pressable>{m.level==='Avanzado'?<View style={[s.pad,{paddingTop:0}]}><Text style={s.small}>Técnica avanzada: requiere supervisión cualificada; no se ofrece tutorial para practicar por cuenta propia.</Text></View>:<View style={[s.pad,{paddingTop:0}]}><Pressable style={s.videoTop} onPress={()=>openExerciseVideo(m)}><Text style={s.videoTopText}>▶ VER VIDEO Y DETALLES</Text></Pressable></View>}</View>;
- const exerciseVideo = selected ? exerciseVideoFor(selected) : null;
- if(!loaded)return <SafeAreaView style={s.safe}><Text style={s.brand}>KTBFX.</Text><Text style={s.muted}>Cargando...</Text></SafeAreaView>;
- if(!logged)return <SafeAreaView style={s.safe}><StatusBar style="light"/><ScrollView contentContainerStyle={s.login}><Text style={s.brand}>KTBFX<Text style={{color:'#ed2939'}}>.</Text></Text><Text style={s.kicker}>KETTLEBELL TRAINING EXPERIENCE</Text><Text style={s.hero}>ENTRENA CON TÉCNICA.</Text><Text style={s.muted}>Crea un perfil local con un apodo. No pedimos correo, contraseña ni datos de cuenta. Tu progreso se guarda en este dispositivo.</Text><Text style={s.label}>APODO</Text><TextInput style={s.input} placeholder="Tu apodo" placeholderTextColor="#777" value={name} onChangeText={setName} maxLength={24} autoCapitalize="words"/><Pressable style={s.primary} onPress={login}><Text style={s.primaryText}>CONTINUAR</Text></Pressable><View style={s.warning}><Text style={s.red}>AVISO DE PRIVACIDAD</Text><Text style={s.body}>KTBFX no crea cuentas en línea ni sincroniza información. No escribas datos personales sensibles. Puedes borrar los datos de la app desde los ajustes de Android.</Text></View></ScrollView></SafeAreaView>;
- return <SafeAreaView style={[s.safe,Platform.OS==='web'&&{width:'100%',height:'100vh',height:'100dvh',maxWidth:520,alignSelf:'center',overflow:'hidden',borderLeftWidth:1,borderRightWidth:1,borderColor:'#29292e'}]}><StatusBar style="light"/><View style={s.header}><Image source={require('./assets/icon.png')} style={s.headerLogo} resizeMode="contain"/><View style={{flex:1}}><Text style={s.brand}>KTBFX<Text style={{color:'#ed2939'}}>.</Text></Text><Text style={s.tagline}>KETTLEBELL TRAINING EXPERIENCE</Text></View><Text style={s.user}>{profile||'ATLETA'}</Text></View>{Platform.OS==='web'&&<View style={[{width:'100%',backgroundColor:'#080808',borderBottomWidth:1,borderColor:'#29292e',paddingHorizontal:10,paddingTop:4,paddingBottom:5},(tab==='music'||tab==='home')?{}:{position:'absolute',left:-10000,top:0,width:1,height:1,opacity:0} ]}><Text style={[s.musicBadge,{marginBottom:3}]}>♫ REPRODUCTOR INTEGRADO · KTBFX</Text><View style={{width:'100%',height:220,borderRadius:10,overflow:'hidden',backgroundColor:'#151515'}}>{React.createElement('iframe' as any,{key:videoId,title:'Reproductor de vídeo KTBFX',src:'https://www.youtube.com/embed/'+videoId+'?playsinline=1&rel=0',width:'100%',height:'100%',style:{width:'100%',height:'220px',border:0},allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',allowFullScreen:true,referrerPolicy:'strict-origin-when-cross-origin'})}</View><Text style={{color:'#92929a',fontSize:9,marginTop:3}}>Pega un enlace de YouTube o el ID del vídeo para cambiar lo que se reproduce aquí.</Text><TextInput value={videoInput} onChangeText={setVideoInput} placeholder="Pega aquí un enlace de YouTube o ID" placeholderTextColor="#777" autoCapitalize="none" style={[s.input,{marginTop:8}]}/><Pressable style={s.primary} onPress={()=>{const rawVideo=videoInput.trim();const match=rawVideo.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);const id=match?.[1]||( /^[A-Za-z0-9_-]{11}$/.test(rawVideo)?rawVideo:'');if(!id){Alert.alert('Enlace no válido','Pega un enlace normal de YouTube, un enlace corto o un ID de vídeo de 11 caracteres.');return;}setVideoId(id);setVideoInput('');}}><Text style={s.primaryText}>▶ CAMBIAR VIDEO</Text></Pressable></View>}<View style={[s.mainLayout,Platform.OS==='web'&&{flexDirection:'column-reverse',flex:1,minHeight:0,width:'100%'}]}><ScrollView style={[s.mainScroll,Platform.OS==='web'&&{width:'100%',flex:1,minHeight:0}]} contentContainerStyle={[s.content,Platform.OS==='web'&&{width:'100%',maxWidth:520,alignSelf:'center',paddingHorizontal:15,paddingBottom:24}]} keyboardShouldPersistTaps="handled">
- {selected?<><Pressable onPress={()=>setSelected(null)}><Text style={s.red}>‹ VOLVER A LA BIBLIOTECA</Text></Pressable><View style={{marginBottom:18}}><Text style={s.section}>REFERENCIA VISUAL DEL EJERCICIO</Text><View style={{width:'100%',height:190,borderRadius:10,overflow:'hidden',backgroundColor:'#151515',borderWidth:1,borderColor:'#34343d'}}>{Platform.OS==='web'&&exerciseVideo?React.createElement('iframe' as any,{key:'exercise-'+selected.id+'-'+exerciseVideo.id,title:exerciseVideo.title,src:'https://www.youtube.com/embed/'+exerciseVideo.id+'?playsinline=1&rel=0',width:'100%',height:'100%',style:{width:'100%',height:'190px',border:0},allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',allowFullScreen:true,referrerPolicy:'strict-origin-when-cross-origin'}):<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:18}}><Text style={s.body}>{exerciseVideo?'Abre KTBFX desde el navegador para ver esta demostración.':'Todavía no hay una demostración específica validada para este ejercicio.'}</Text></View>}</View>{exerciseVideo?<Text style={s.small}>{exerciseVideo.title}. {exerciseVideo.note} La demostración se muestra dentro de KTBFX cuando YouTube permite la inserción.</Text>:<Text style={s.small}>{selected.level==='Avanzado'?'Por seguridad, los movimientos avanzados requieren aprendizaje y supervisión presencial de una persona cualificada.':'No se muestra otro video para evitar colocar una demostración que no corresponda al movimiento.'}</Text>}</View><MovementArt move={selected} large/><Text style={s.kicker}>{selected.category.toUpperCase()} · {selected.level.toUpperCase()}</Text><Text style={s.hero}>{selected.name}</Text><Text style={s.body}>{selected.description}</Text><Text style={s.section}>KETTLEBELL Y CARGA RECOMENDADA</Text><View style={s.step}><Text style={s.body}>{selected.loadGuide}</Text></View><Text style={s.section}>PASOS PARA REALIZARLO</Text>{selected.level==='Avanzado'?<Text style={s.body}>Movimiento avanzado · consulta la referencia técnica con un entrenador cualificado.</Text>:selected.steps.map((x,i)=><Text key={i} style={s.step}>{String(i+1).padStart(2,'0')}  {x}</Text>)}<Pressable style={s.primary} onPress={()=>toggleFav(selected.id)}><Text style={s.primaryText}>{favorites.includes(selected.id)?'★ QUITAR DE FAVORITOS':'☆ GUARDAR FAVORITO'}</Text></Pressable><Pressable style={s.primary} onPress={()=>{setRoutine(v=>v.includes(selected.id)?v:[...v,selected.id]);Alert.alert('Rutina actualizada','Ejercicio añadido a Mi rutina.')}}><Text style={s.primaryText}>＋ AGREGAR A MI RUTINA</Text></Pressable><Text style={s.small}>Cada ficha usa una demostración seleccionada para ese movimiento cuando hay una referencia adecuada. El reproductor de Música permanece independiente.</Text></>
- :tab==='home'?<><Pressable style={s.primary} onPress={()=>Linking.openURL('https://github.com/freddiveditx117-art/KTBFX/releases/download/ktbfx-achievements-v1.0.0/application-7068f176-dd6d-4adc-8198-96e509607bd1.apk').catch(()=>Alert.alert('No se pudo abrir la descarga','Inténtalo de nuevo desde el navegador.'))}><Text style={s.primaryText}>⬇ DESCARGAR APK PARA ANDROID</Text></Pressable><View style={s.heroBox}><Text style={s.kicker}>KTBFX 2.0.0 · TRAINING SYSTEM</Text><Text style={s.hero}>ENTRENA. DOMINA. EVOLUCIONA.</Text><Text style={s.body}>Explora movimientos, organiza rutinas y registra tu actividad. Empieza sin peso, progresa con calma y prioriza la técnica.</Text><View style={s.heroVisual}><View style={s.heroVisualRing}/><Text style={s.heroVisualMark}>K</Text><View style={s.heroVisualBell}><View style={s.heroVisualHandle}/><View style={s.heroVisualBody}/></View><Text style={s.heroVisualCaption}>KETTLEBELL TRAINING</Text></View><View style={s.stats}><View><Text style={s.statNum}>{moves.length}</Text><Text style={s.small}>MOVIMIENTOS</Text></View><View><Text style={s.statNum}>{categories.length-1}</Text><Text style={s.small}>CATEGORÍAS</Text></View><View><Text style={s.statNum}>{sessions.length}</Text><Text style={s.small}>SESIONES</Text></View></View><Pressable style={s.primary} onPress={()=>setTab('library')}><Text style={s.primaryText}>EXPLORAR BIBLIOTECA ↗</Text></Pressable><Pressable style={s.outline} onPress={()=>setTab('routine')}><Text style={s.primaryText}>ABRIR MI RUTINA</Text></Pressable></View><View style={s.warning}><Text style={s.red}>ENTRENAMIENTO SEGURO</Text><Text style={s.body}>Calienta antes de entrenar, utiliza cargas ligeras o practica sin peso, deja espacio libre y pide orientación a una persona adulta o profesional cualificada. No entrenes con dolor, mareo o agotamiento.</Text></View><Text style={s.section}>EMPIEZA POR AQUÍ</Text><View style={s.quickGrid}><Pressable style={s.quickCard} onPress={()=>{setCategory('Piernas');setTab('library')}}><Text style={s.quickIcon}>↘</Text><Text style={s.quickTitle}>PIERNAS</Text><Text style={s.small}>Fuerza y estabilidad</Text></Pressable><Pressable style={s.quickCard} onPress={()=>{setCategory('Espalda');setTab('library')}}><Text style={s.quickIcon}>↙</Text><Text style={s.quickTitle}>ESPALDA</Text><Text style={s.small}>Control y postura</Text></Pressable><Pressable style={s.quickCard} onPress={()=>{setCategory('Potencia');setTab('library')}}><Text style={s.quickIcon}>↗</Text><Text style={s.quickTitle}>POTENCIA</Text><Text style={s.small}>Técnica y coordinación</Text></Pressable><Pressable style={s.quickCard} onPress={()=>{setCategory('Transporte y agarre');setTab('library')}}><Text style={s.quickIcon}>⇧</Text><Text style={s.quickTitle}>AGARRE</Text><Text style={s.small}>Estabilidad del tronco</Text></Pressable></View><Text style={s.section}>MOVIMIENTOS DESTACADOS</Text>{moves.slice(0,4).map(card)}<Pressable style={s.outline} onPress={()=>setTab('library')}><Text style={s.primaryText}>VER LOS {moves.length} MOVIMIENTOS</Text></Pressable></>
- :tab==='library'?<><Text style={s.kicker}>KTBFX / BIBLIOTECA</Text><Text style={s.hero}>MOVIMIENTOS</Text><TextInput style={s.input} placeholder="Buscar ejercicio o músculo..." placeholderTextColor="#777" value={query} onChangeText={setQuery}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:12}}>{categories.map(c=><Pressable key={c} onPress={()=>setCategory(c)} style={[s.chip,category===c&&s.chipOn]}><Text style={s.chipText}>{c}</Text></Pressable>)}</ScrollView><Text style={s.muted}>{filtered.length} ejercicios encontrados · Toca una ficha para ver detalles.</Text>{filtered.map(card)}</>
- :tab==='photos'?<><Text style={s.kicker}>KTBFX / GALERÍA</Text><Text style={s.hero}>FOTOS DE KETTLEBELL</Text><Text style={s.body}>Galería ampliada con fotografías de uso permitido. Toca una imagen para consultar su ficha, autor y licencia original.</Text><View style={s.galleryGrid}>{[
-  {title:'Sentadilla con kettlebell',caption:'Trabajo de piernas y control',uri:photoByArt.legs,source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_4_Full.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Entrenamiento con kettlebell',caption:'Técnica y entrenamiento',uri:photoByArt.hip,source:'https://commons.wikimedia.org/wiki/File:Kettlebell_workout.jpg',credit:'Rafaelqcn · CC BY-SA 4.0'},
-  {title:'Colección de kettlebells',caption:'Distintos pesos y tamaños',uri:photoByArt.power,source:'https://commons.wikimedia.org/wiki/File:Kettlebells_for_a_workout.jpg',credit:'Lululemon Athletica · CC BY 2.0'},
-  {title:'Turkish get-up',caption:'Control y estabilidad',uri:photoByArt.mobility,source:'https://commons.wikimedia.org/wiki/File:Turkish_Get_Up.jpg',credit:'Robertwilson009 · CC BY-SA 4.0'},
-  {title:'Sentadilla frontal: inicio',caption:'Posición inicial del movimiento',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebell_Front_Squat_1.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_1.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Sentadilla frontal: descenso',caption:'Control durante la bajada',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebell_Front_Squat_2_Quarter_Down.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_2_Quarter_Down.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Sentadilla frontal: media bajada',caption:'Secuencia fotográfica',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebell_Front_Squat_3_Half_Down.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_3_Half_Down.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Sentadilla frontal: subida',caption:'Regreso controlado',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebell_Front_Squat_5_Quarter_Up.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_5_Quarter_Up.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Sentadilla frontal: extensión',caption:'Final de la secuencia',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebell_Front_Squat_6_Full_Extension.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebell_Front_Squat_6_Full_Extension.jpg',credit:'Taco Fleur · CC BY-SA 4.0'},
-  {title:'Sentadillas con kettlebell',caption:'Entrenamiento de piernas',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettle_bell_squats.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettle_bell_squats.jpg',credit:'Tyler Read · CC BY 2.0'},
-  {title:'Kettlebells en el gimnasio',caption:'Colección de equipo',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/Kettlebells.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:Kettlebells.jpg',credit:'Francesc Fort · CC BY-SA 4.0'},
-  {title:'Kettlebell de 8 kg',caption:'Ejemplo de peso de entrenamiento',uri:'https://commons.wikimedia.org/wiki/Special:FilePath/8kg_kettlebell.jpg?width=960',source:'https://commons.wikimedia.org/wiki/File:8kg_kettlebell.jpg',credit:'Jastrow · CC BY 2.5'}
-].map((photo,i)=><Pressable key={i} style={s.galleryCard} onPress={()=>Linking.openURL(photo.source).catch(()=>Alert.alert('No se pudo abrir la fuente','Comprueba tu conexión e inténtalo de nuevo.'))}><Image source={{uri:photo.uri}} style={s.galleryPhoto} resizeMode="cover"/><View style={s.galleryCaption}><Text style={s.cardTitle}>{photo.title}</Text><Text style={s.muted}>{photo.caption}</Text><Text style={s.small}>{photo.credit}</Text></View></Pressable>)}</View><Text style={s.small}>Fuentes: Wikimedia Commons. Se conservan los créditos y enlaces a las licencias Creative Commons indicadas en cada ficha. Las fotos requieren conexión a internet.</Text></>:tab==='routine'?<><Text style={s.kicker}>KTBFX / ENTRENAMIENTO</Text><Text style={s.hero}>MI RUTINA</Text><Text style={s.body}>Añade ejercicios desde la biblioteca con el botón “Agregar a mi rutina” de cada ficha.</Text>{routine.map((id,i)=>{const m=moves.find(x=>x.id===id);return m?<View key={id+i} style={s.routineRow}><MovementArt move={m} compact/><View style={{flex:1}}><Text style={s.cardTitle}>{m.name}</Text><Text style={s.muted}>{m.level} · {m.focus}</Text></View><Pressable onPress={()=>setRoutine(v=>v.filter((_,j)=>j!==i))}><Text style={s.red}>QUITAR</Text></Pressable></View>:null})}<Pressable style={s.outline} onPress={()=>setTab('library')}><Text style={s.primaryText}>AÑADIR EJERCICIOS +</Text></Pressable><Text style={s.section}>CRONÓMETRO Y TEMPORIZADOR INTELIGENTE</Text><View style={s.row}><Pressable style={[s.chip,timerMode==='stopwatch'&&s.chipOn]} onPress={()=>{setRunning(false);setTimerMode('stopwatch');setSeconds(0);}}><Text style={s.chipText}>CRONÓMETRO</Text></Pressable><Pressable style={[s.chip,timerMode==='interval'&&s.chipOn]} onPress={()=>{setRunning(false);setTimerMode('interval');setIntervalPhase('work');setIntervalRemaining(workDuration);setRounds(0);}}><Text style={s.chipText}>INTERVALOS</Text></Pressable></View><View style={s.timer}><Text style={s.timerNum}>{fmt(timerMode==='stopwatch'?seconds:intervalRemaining)}</Text><Text style={s.muted}>{timerMode==='stopwatch'?'TIEMPO TOTAL DE SESIÓN':intervalPhase==='work'?'TIEMPO DE ACTIVIDAD':'TIEMPO DE DESCANSO'}</Text>{timerMode==='interval'&&<Text style={s.musicBadge}>RONDA {rounds+1} · {intervalPhase==='work'?'ACTIVIDAD':'DESCANSO'}</Text>}<View style={s.row}><Pressable style={s.primarySmall} onPress={()=>setRunning(v=>!v)}><Text style={s.primaryText}>{running?'PAUSAR':'REANUDAR / INICIAR'}</Text></Pressable><Pressable style={s.chip} onPress={()=>{setRunning(false);setSeconds(0);setIntervalPhase('work');setIntervalRemaining(workDuration);setRounds(0);Speech.stop();}}><Text style={s.chipText}>REINICIAR</Text></Pressable></View>{timerMode==='interval'&&<Pressable style={s.outline} onPress={()=>{if(intervalPhase==='work'){setIntervalPhase('rest');setIntervalRemaining(restDuration);if(soundEnabled)Speech.speak('Descanso',{language:'es-ES'});}else{setIntervalPhase('work');setIntervalRemaining(workDuration);setRounds(v=>v+1);if(soundEnabled)Speech.speak('Comienza',{language:'es-ES'});}}}><Text style={s.primaryText}>SALTAR A {intervalPhase==='work'?'DESCANSO':'ACTIVIDAD'} ↗</Text></Pressable>}</View>{timerMode==='interval'&&<><Text style={s.label}>ACTIVIDAD: {workDuration} SEGUNDOS</Text><View style={s.row}><Pressable style={s.chip} onPress={()=>{setWorkDuration(v=>Math.max(10,v-5));if(intervalPhase==='work'&&!running)setIntervalRemaining(v=>Math.max(10,v-5));}}><Text style={s.chipText}>− 5 s</Text></Pressable><Pressable style={s.chip} onPress={()=>{setWorkDuration(v=>Math.min(180,v+5));if(intervalPhase==='work'&&!running)setIntervalRemaining(v=>Math.min(180,v+5));}}><Text style={s.chipText}>+ 5 s</Text></Pressable></View><Text style={s.label}>DESCANSO: {restDuration} SEGUNDOS</Text><View style={s.row}><Pressable style={s.chip} onPress={()=>{setRestDuration(v=>Math.max(10,v-5));if(intervalPhase==='rest'&&!running)setIntervalRemaining(v=>Math.max(10,v-5));}}><Text style={s.chipText}>− 5 s</Text></Pressable><Pressable style={s.chip} onPress={()=>{setRestDuration(v=>Math.min(180,v+5));if(intervalPhase==='rest'&&!running)setIntervalRemaining(v=>Math.min(180,v+5));}}><Text style={s.chipText}>+ 5 s</Text></Pressable></View></>}<Pressable style={s.outline} onPress={()=>{setSoundEnabled(v=>{const next=!v;if(next)Speech.speak('Alertas de voz activadas',{language:'es-ES'});else Speech.stop();return next;});}}><Text style={s.primaryText}>{soundEnabled?'🔊 ALERTAS DE SONIDO ACTIVADAS':'🔇 ACTIVAR ALERTAS DE SONIDO'}</Text></Pressable><Pressable style={s.primary} onPress={complete}><Text style={s.primaryText}>FINALIZAR Y GUARDAR SESIÓN</Text></Pressable><Text style={s.small}>El cronómetro suma el tiempo de sesión. El modo intervalos alterna automáticamente actividad y descanso, cuenta rondas y permite pausar, reanudar o saltar de fase. Las alertas de voz requieren que el volumen multimedia esté activo.</Text></>
- :tab==='music'?<><Text style={s.kicker}>KTBFX / SOUND SYSTEM</Text><Text style={s.hero}>MÚSICA PARA ENTRENAR</Text><Text style={s.body}>Tu reproductor está aquí, en su sección Música. Al cambiar de pestaña permanece activo en segundo plano dentro de KTBFX.</Text><View style={s.musicInfo}><Text style={s.musicBadge}>REPRODUCTOR PERSISTENTE · TABATA 20/10</Text><Text style={s.cardTitle}>TABATA CYCLE · WORKOUT MUSIC SOURCE</Text><Text style={s.muted}>La música sigue sonando mientras visitas Inicio, Ejercicios, Fotos, Rutina, Progreso o Perfil. Para detenerla, pausa el vídeo en el reproductor superior.</Text><Pressable style={s.outline} onPress={()=>{setWorkDuration(20);setRestDuration(10);setIntervalRemaining(20);setIntervalPhase('work');setRounds(0);setRunning(false);setTimerMode('interval');setTab('routine');}}><Text style={s.primaryText}>CONFIGURAR TEMPORIZADOR TABATA 20/10</Text></Pressable></View><Text style={s.small}>El reproductor pertenece a YouTube y necesita conexión a internet. La reproducción puede estar sujeta a las opciones de inserción del vídeo.</Text></>
- :tab==='progress'?<><Text style={s.kicker}>KTBFX / HISTORIAL</Text><Text style={s.hero}>MI AVANCE</Text><View style={s.heroBox}><Text style={s.statNum}>{sessions.length}</Text><Text style={s.muted}>SESIONES REGISTRADAS</Text><Text style={s.section}>NIVELES DE LOGROS</Text><View style={s.achievementCard}><Text style={s.achievementIcon}>{currentAchievement?currentAchievement.icon:'🔒'}</Text><View style={{flex:1}}><Text style={s.cardTitle}>{currentAchievement?currentAchievement.name:'Sin nivel todavía'}</Text><Text style={s.muted}>{currentAchievement?'¡Nivel desbloqueado! Sigue sumando sesiones.':'Completa tu primera sesión para desbloquear tu primer nivel.'}</Text></View></View>{nextAchievement?<><Text style={s.label}>SIGUIENTE: {nextAchievement.name.toUpperCase()} · {sessions.length}/{nextAchievement.sessions} SESIONES</Text><View style={s.progressTrack}><View style={[s.progressFill,{width:achievementProgress+'%'}]}/></View></>:<Text style={s.body}>¡Has alcanzado el nivel máximo! Gracias por mantener la constancia.</Text>}<Text style={s.section}>TODOS LOS NIVELES</Text>{achievementLevels.map((item,i)=>{const unlocked=sessions.length>=item.sessions;return <View key={item.name} style={s.achievementRow}><Text style={[s.achievementIcon,!unlocked&&s.achievementLocked]}>{unlocked?item.icon:'🔒'}</Text><View style={{flex:1}}><Text style={s.cardTitle}>{item.name}</Text><Text style={s.muted}>{item.description} · {item.sessions} sesiones</Text></View><Text style={s.achievementStatus}>{unlocked?'DESBLOQUEADO':'BLOQUEADO'}</Text></View>})}<Text style={s.section}>HISTORIAL</Text>{sessions.length?sessions.map((d,i)=><Text key={i} style={s.step}>{i+1}.  {d}</Text>):<Text style={s.body}>Todavía no hay sesiones. Completa una rutina para comenzar tu historial.</Text>}</View><Text style={s.small}>Los niveles se calculan según las sesiones guardadas en este dispositivo. Tu progreso se conserva localmente; no hay sincronización en la nube en esta versión.</Text></>
- :<><Text style={s.kicker}>KTBFX / CUENTA</Text><Text style={s.hero}>MI PERFIL</Text><View style={s.heroBox}><Text style={s.statNum}>{profile}</Text><Text style={s.muted}>PERFIL LOCAL</Text><Text style={s.section}>MIS FAVORITOS ({favorites.length})</Text>{moves.filter(m=>favorites.includes(m.id)).map(card)}</View><Pressable style={s.outline} onPress={logout}><Text style={s.primaryText}>CERRAR SESIÓN</Text></Pressable><Text style={s.small}>Este perfil es solo local: no es una cuenta en línea y no tiene contraseña ni recuperación de cuenta.</Text></>}
- </ScrollView><View style={[s.nav,Platform.OS==='web'&&{width:'100%',height:68,flexDirection:'row',borderLeftWidth:0,borderTopWidth:1,paddingVertical:4,paddingHorizontal:4}]}>{([['home','Inicio','⌂'],['library','Ejercicios','▦'],['photos','Fotos','▧'],['routine','Rutina','＋'],['music','Música','♫'],['progress','Progreso','◷'],['profile','Perfil','●']] as [Tab,string,string][]).map(([id,label,ico])=><Pressable key={id} onPress={()=>{playTabSound();setSelected(null);setTab(id)}} style={s.navItem}><Text style={[s.navIcon,tab===id&&s.navActive]}>{ico}</Text><Text style={[s.navText,tab===id&&s.navActive]}>{label}</Text></Pressable>)}</View></View></SafeAreaView>;
+export default function App() {
+  const [tab, setTab] = useState<Tab>('home');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('Todos');
+  const [levelFilter, setLevelFilter] = useState('Todos');
+  const [selected, setSelected] = useState<Move | null>(null);
+  const [name, setName] = useState('');
+  const [logged, setLogged] = useState(false);
+  const [profile, setProfile] = useState('');
+  const [sessions, setSessions] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [routine, setRoutine] = useState<string[]>(['m0', 'm10', 'm42']);
+  const [seconds, setSeconds] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [timerMode, setTimerMode] = useState<'stopwatch' | 'interval'>('interval');
+  const [workDuration, setWorkDuration] = useState(30);
+  const [restDuration, setRestDuration] = useState(30);
+  const [intervalRemaining, setIntervalRemaining] = useState(30);
+  const [intervalPhase, setIntervalPhase] = useState<'work' | 'rest'>('work');
+  const [rounds, setRounds] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [videoId, setVideoId] = useState(DEFAULT_VIDEO_ID);
+  const [videoInput, setVideoInput] = useState('');
+  const [showVideoInput, setShowVideoInput] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const webHistoryReady = useRef(false);
+  const webRouteRef = useRef('home|');
+  const timerTickRef = useRef(0);
+  const timerRemainderRef = useRef(0);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [tab, selected]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const initial = { ktbfx: true, tab: 'home', selectedId: null };
+    window.history.replaceState(initial, '', window.location.href);
+    webRouteRef.current = 'home|';
+    webHistoryReady.current = true;
+    const onPopState = (event: PopStateEvent) => {
+      if (event.state?.ktbfx) {
+        const nextTab = (event.state.tab || 'home') as Tab;
+        const nextId = event.state.selectedId || '';
+        webRouteRef.current = nextTab + '|' + nextId;
+        setTab(nextTab);
+        setSelected(nextId ? moves.find((m) => m.id === nextId) || null : null);
+        setQuery('');
+        setCategory('Todos');
+        setLevelFilter('Todos');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !webHistoryReady.current) return;
+    const route = tab + '|' + (selected?.id || '');
+    if (route === webRouteRef.current) return;
+    window.history.pushState({ ktbfx: true, tab, selectedId: selected?.id || null }, '', window.location.href);
+    webRouteRef.current = route;
+  }, [tab, selected]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selected) {
+        setSelected(null);
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        setQuery('');
+        setCategory('Todos');
+        setLevelFilter('Todos');
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [selected, tab]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('ktbfx-v2');
+        if (raw) {
+          const d = JSON.parse(raw);
+          setLogged(!!d.logged);
+          setProfile(d.profile || '');
+          setSessions(d.sessions || []);
+          setFavorites(d.favorites || []);
+          setRoutine(d.routine || ['m0', 'm10', 'm42']);
+        }
+      } catch (_e) {
+        // Keep defaults if local storage cannot be read
+      } finally {
+        setLoaded(true);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (loaded) {
+      AsyncStorage.setItem(
+        'ktbfx-v2',
+        JSON.stringify({ logged, profile, sessions, favorites, routine }),
+      ).catch(() => {});
+    }
+  }, [loaded, logged, profile, sessions, favorites, routine]);
+
+  useEffect(() => {
+    if (!running) {
+      timerTickRef.current = 0;
+      timerRemainderRef.current = 0;
+      return;
+    }
+    timerTickRef.current = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const delta = Math.max(0, now - timerTickRef.current);
+      timerTickRef.current = now;
+      timerRemainderRef.current += delta;
+      const wholeSeconds = Math.floor(timerRemainderRef.current / 1000);
+      if (wholeSeconds < 1) return;
+      timerRemainderRef.current -= wholeSeconds * 1000;
+      if (timerMode === 'stopwatch') {
+        setSeconds((v) => v + wholeSeconds);
+        return;
+      }
+      setIntervalRemaining((v) => {
+        const left = v - wholeSeconds;
+        if (left > 0) return left;
+        if (intervalPhase === 'work') {
+          setIntervalPhase('rest');
+          if (soundEnabled) {
+            Speech.stop();
+            Speech.speak('Termina el intervalo. Tiempo de descanso.', { language: 'es-ES', rate: 0.95 });
+          }
+          return Math.max(0, restDuration + left);
+        }
+        setIntervalPhase('work');
+        setRounds((n) => n + 1);
+        if (soundEnabled) {
+          Speech.stop();
+          Speech.speak('Termina el descanso. Comienza la siguiente ronda.', { language: 'es-ES', rate: 0.95 });
+        }
+        return Math.max(0, workDuration + left);
+      });
+    }, 200);
+    return () => clearInterval(id);
+  }, [running, timerMode, intervalPhase, restDuration, workDuration, soundEnabled]);
+
+  const filtered = useMemo(
+    () =>
+      moves.filter(
+        (m) =>
+          (category === 'Todos' || m.category === category) &&
+          (levelFilter === 'Todos' || m.level === levelFilter) &&
+          (m.name.toLowerCase().includes(query.toLowerCase()) ||
+            m.focus.toLowerCase().includes(query.toLowerCase()) ||
+            m.category.toLowerCase().includes(query.toLowerCase())),
+      ),
+    [query, category, levelFilter],
+  );
+
+  const fmt = (n: number) =>
+    `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+  const achievementIndex = achievementLevels.reduce(
+    (best, item, i) => (sessions.length >= item.sessions ? i : best),
+    -1,
+  );
+  const currentAchievement = achievementIndex >= 0 ? achievementLevels[achievementIndex] : null;
+  const nextAchievement = achievementLevels[achievementIndex + 1] || null;
+  const achievementProgress = nextAchievement
+    ? Math.min(100, Math.round((sessions.length / nextAchievement.sessions) * 100))
+    : 100;
+
+  const activePhaseTotal = intervalPhase === 'work' ? workDuration : restDuration;
+  const timerProgress =
+    timerMode === 'interval' && activePhaseTotal > 0
+      ? Math.max(0, Math.min(100, ((activePhaseTotal - intervalRemaining) / activePhaseTotal) * 100))
+      : 0;
+
+  const isRestPhase = timerMode === 'interval' && intervalPhase === 'rest';
+  const timerColor = isRestPhase ? COLORS.rest : COLORS.accent;
+  const profileInitial = (profile || 'A').trim().charAt(0).toUpperCase();
+
+  const playTabSound = () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.07);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+      osc.onended = () => {
+        ctx.close().catch(() => {});
+      };
+    } catch (_e) {
+      // Ignore Web Audio failures on restricted browsers
+    }
+  };
+
+  const navigateTo = (nextTab: Tab) => {
+    playTabSound();
+    setSelected(null);
+    setTab(nextTab);
+  };
+
+  const login = () => {
+    if (!name.trim()) {
+      Alert.alert('Escribe un nombre', 'Puedes usar un apodo. No necesitamos tu correo ni contraseña.');
+      return;
+    }
+    playTabSound();
+    setProfile(name.trim().slice(0, 24));
+    setLogged(true);
+  };
+
+  const logout = () => {
+    const finish = () => {
+      setLogged(false);
+      setRunning(false);
+      setSelected(null);
+      setTab('home');
+      setName('');
+      Speech.stop();
+    };
+    if (Platform.OS === 'web') {
+      if (
+        typeof window !== 'undefined' &&
+        window.confirm('¿Quieres cerrar sesión? Tu progreso y favoritos se conservarán en este dispositivo.')
+      ) {
+        finish();
+      }
+      return;
+    }
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Quieres salir de este perfil? Tu progreso y favoritos se conservarán.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Cerrar sesión', style: 'destructive', onPress: finish },
+      ],
+    );
+  };
+
+  const complete = () => {
+    setSessions((v) => [new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }), ...v]);
+    setRunning(false);
+    setSeconds(0);
+    setIntervalPhase('work');
+    setIntervalRemaining(workDuration);
+    setRounds(0);
+    setTab('progress');
+    Alert.alert('¡Entrenamiento guardado!', 'Tu sesión se añadió al historial de este dispositivo.');
+  };
+
+  const toggleFav = (id: string) =>
+    setFavorites((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+
+  const addToRoutine = (id: string) => {
+    setRoutine((v) => (v.includes(id) ? v : [...v, id]));
+    Alert.alert('Rutina actualizada', 'Ejercicio añadido a Mi rutina.');
+  };
+
+  const applyVideoInput = () => {
+    const rawVideo = videoInput.trim();
+    const match = rawVideo.match(
+      /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    );
+    const id = match?.[1] || (/^[A-Za-z0-9_-]{11}$/.test(rawVideo) ? rawVideo : '');
+    if (!id) {
+      Alert.alert(
+        'Enlace no válido',
+        'Pega un enlace normal de YouTube, un enlace corto o un ID de vídeo de 11 caracteres.',
+      );
+      return;
+    }
+    setVideoId(id);
+    setVideoInput('');
+    setShowVideoInput(false);
+  };
+
+  const applyPreset = (work: number, rest: number) => {
+    setRunning(false);
+    setTimerMode('interval');
+    setWorkDuration(work);
+    setRestDuration(rest);
+    setIntervalRemaining(work);
+    setIntervalPhase('work');
+    setRounds(0);
+    playTabSound();
+  };
+
+  const openApkDownload = () =>
+    Linking.openURL(APK_DOWNLOAD_URL).catch(() =>
+      Alert.alert('No se pudo abrir la descarga', 'Inténtalo de nuevo desde el navegador.'),
+    );
+
+  const renderMoveCard = (m: Move) => {
+    const isFav = favorites.includes(m.id);
+    const hasDemo = !!exerciseVideoFor(m);
+    return (
+      <View key={m.id} style={s.card}>
+        <Pressable
+          onPress={() => {
+            playTabSound();
+            setSelected(m);
+          }}
+          style={({ pressed }) => [pressed && s.pressedSoft]}
+        >
+          <MovementArt move={m} />
+          <View style={s.cardBody}>
+            <View style={s.cardMetaRow}>
+              <Text style={s.cardKicker}>
+                {m.category.toUpperCase()} · {m.focus.toUpperCase()}
+              </Text>
+              {hasDemo && (
+                <View style={s.videoPill}>
+                  <Text style={s.videoPillText}>▶ VIDEO</Text>
+                </View>
+              )}
+            </View>
+            <View style={s.cardActionsRow}>
+              <Pressable
+                onPress={() => {
+                  playTabSound();
+                  setSelected(m);
+                }}
+                style={({ pressed }) => [
+                  s.cardPrimaryBtn,
+                  pressed && s.pressedBtn,
+                ]}
+              >
+                <Text style={s.cardPrimaryBtnText}>
+                  {m.level === 'Avanzado' ? 'VER GUÍA TÉCNICA  ›' : hasDemo ? '▶ VIDEO Y DETALLES' : 'VER EJERCICIO  ›'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  playTabSound();
+                  toggleFav(m.id);
+                }}
+                accessibilityLabel={isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                style={({ pressed }) => [s.favBtn, isFav && s.favBtnOn, pressed && s.pressedSoft]}
+              >
+                <Text style={[s.favBtnText, isFav && s.favBtnTextOn]}>{isFav ? '★' : '☆'}</Text>
+              </Pressable>
+            </View>
+            {m.level === 'Avanzado' && (
+              <Text style={s.cautionInline}>
+                Requiere supervisión cualificada; sin tutorial para práctica autónoma.
+              </Text>
+            )}
+          </View>
+        </Pressable>
+      </View>
+    );
+  };
+
+  const exerciseVideo = selected ? exerciseVideoFor(selected) : null;
+  const webShellStyle =
+    Platform.OS === 'web'
+      ? ({
+          width: '100%',
+          height: '100dvh',
+          maxWidth: 500,
+          alignSelf: 'center',
+          overflow: 'hidden',
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderColor: COLORS.border,
+          boxShadow: '0 0 80px rgba(0, 0, 0, 0.8)',
+        } as any)
+      : undefined;
+
+  if (!loaded) {
+    return (
+      <SafeAreaView style={s.loadingScreen}>
+        <StatusBar style="light" />
+        <Image source={APP_ICON} style={s.loadingLogo} resizeMode="contain" />
+        <Text style={s.brand}>
+          KTBFX<Text style={s.accentDot}>.</Text>
+        </Text>
+        <Text style={s.muted}>Preparando tu sesión...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!logged) {
+    return (
+      <SafeAreaView style={[s.safe, webShellStyle]}>
+        <StatusBar style="light" />
+        <ScrollView contentContainerStyle={s.loginScroll} keyboardShouldPersistTaps="handled">
+          <View style={s.loginBanner}>
+            <Image source={HERO_IMG} style={s.fullBgImage} resizeMode="cover" />
+            <View style={s.loginBannerShade} />
+            <View style={s.loginBrandRow}>
+              <Image source={APP_ICON} style={s.loginIcon} resizeMode="contain" />
+              <View>
+                <Text style={s.brand}>
+                  KTBFX<Text style={s.accentDot}>.</Text>
+                </Text>
+                <Text style={s.tagline}>KETTLEBELL TRAINING EXPERIENCE</Text>
+              </View>
+            </View>
+            <View style={s.loginHeroText}>
+              <View style={s.versionChip}>
+                <Text style={s.versionChipText}>EDICIÓN 3.0 · {moves.length} MOVIMIENTOS</Text>
+              </View>
+              <Text style={s.loginHero}>ENTRENA CON TÉCNICA.</Text>
+              <Text style={s.loginSubtitle}>
+                Biblioteca guiada, temporizador por intervalos y música integrada en un solo lugar.
+              </Text>
+            </View>
+          </View>
+
+          <View style={s.loginFormCard}>
+            <Text style={s.kicker}>ACCESO LOCAL INSTANTÁNEO</Text>
+            <Text style={s.body}>
+              Crea un perfil con tu apodo. Sin correo, sin contraseña y sin cuentas en línea.
+            </Text>
+            <Text style={s.label}>¿CÓMO TE LLAMAMOS?</Text>
+            <TextInput
+              style={s.input}
+              placeholder="Ej. Alex, Coach, Atleta..."
+              placeholderTextColor={COLORS.textMuted}
+              value={name}
+              onChangeText={setName}
+              maxLength={24}
+              autoCapitalize="words"
+              returnKeyType="done"
+              onSubmitEditing={login}
+            />
+            <Pressable
+              style={({ pressed }) => [s.primaryBtn, pressed && s.pressedBtn]}
+              onPress={login}
+            >
+              <Text style={s.primaryBtnText}>EMPEZAR A ENTRENAR  →</Text>
+            </Pressable>
+          </View>
+
+          <View style={s.warningCard}>
+            <Text style={s.warningTitle}>AVISO DE PRIVACIDAD</Text>
+            <Text style={s.warningBody}>
+              Tus rutinas, favoritos e historial se guardan únicamente en este dispositivo. No
+              escribas datos personales sensibles.
+            </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const playerVisible = tab === 'music' || tab === 'home';
+
+  return (
+    <SafeAreaView style={[s.safe, webShellStyle]}>
+      <StatusBar style="light" />
+
+      {/* Top Brand Header */}
+      <View style={s.header}>
+        <View style={s.headerBrandGroup}>
+          <Image source={APP_ICON} style={s.headerLogo} resizeMode="contain" />
+          <View>
+            <View style={s.brandRow}>
+              <Text style={s.brand}>
+                KTBFX<Text style={s.accentDot}>.</Text>
+              </Text>
+              <View style={s.headerVersionPill}>
+                <Text style={s.headerVersionText}>3.0</Text>
+              </View>
+            </View>
+            <Text style={s.tagline}>KETTLEBELL TRAINING</Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={() => navigateTo('profile')}
+          style={({ pressed }) => [s.userPill, pressed && s.pressedSoft]}
+        >
+          <View style={s.userAvatar}>
+            <Text style={s.userAvatarText}>{profileInitial}</Text>
+          </View>
+          <Text style={s.userPillName} numberOfLines={1}>
+            {profile || 'ATLETA'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Persistent Integrated YouTube Player (Web) */}
+      {Platform.OS === 'web' && (
+        <View
+          style={[
+            s.playerDock,
+            !playerVisible && s.playerHidden,
+          ]}
+        >
+          <View style={s.playerTopRow}>
+            <View style={s.playerLiveBadge}>
+              <View style={s.playerDot} />
+              <Text style={s.playerBadgeText}>♫ REPRODUCTOR · KTBFX</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                playTabSound();
+                setShowVideoInput((v) => !v);
+              }}
+              style={({ pressed }) => [s.playerToggleBtn, pressed && s.pressedSoft]}
+            >
+              <Text style={s.playerToggleText}>
+                {showVideoInput || tab === 'music' ? 'Cerrar' : 'Cambiar video'}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={[s.playerFrameWrap, tab === 'music' ? { height: 210 } : { height: 158 }]}>
+            {React.createElement('iframe' as any, {
+              key: videoId,
+              title: 'Reproductor de vídeo KTBFX',
+              src: `https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0`,
+              width: '100%',
+              height: '100%',
+              style: { width: '100%', height: '100%', border: 0 },
+              allow:
+                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+              allowFullScreen: true,
+              referrerPolicy: 'strict-origin-when-cross-origin',
+            })}
+          </View>
+          {(showVideoInput || tab === 'music') && (
+            <View style={s.playerInputRow}>
+              <TextInput
+                value={videoInput}
+                onChangeText={setVideoInput}
+                placeholder="Pega enlace de YouTube o ID (11 caract.)"
+                placeholderTextColor={COLORS.textMuted}
+                autoCapitalize="none"
+                style={[s.input, s.playerInput]}
+                onSubmitEditing={applyVideoInput}
+              />
+              <Pressable
+                style={({ pressed }) => [s.playerApplyBtn, pressed && s.pressedBtn]}
+                onPress={applyVideoInput}
+              >
+                <Text style={s.playerApplyText}>▶</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Main Layout */}
+      <View
+        style={[
+          s.mainLayout,
+          Platform.OS === 'web' && ({ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' } as any),
+        ]}
+      >
+        <ScrollView
+          ref={scrollRef}
+          style={[s.mainScroll, Platform.OS === 'web' && ({ width: '100%', flex: 1, minHeight: 0 } as any)]}
+          contentContainerStyle={[
+            s.content,
+            Platform.OS === 'web' && { paddingBottom: 74 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {selected ? (
+            <>
+              <Pressable
+                onPress={() => {
+                  playTabSound();
+                  setSelected(null);
+                }}
+                style={({ pressed }) => [s.backBtn, pressed && s.pressedSoft]}
+              >
+                <Text style={s.backBtnText}>‹  Volver a la biblioteca</Text>
+              </Pressable>
+
+              <View style={s.detailVideoBox}>
+                <Text style={s.sectionFirst}>DEMOSTRACIÓN VISUAL</Text>
+                <View style={s.detailVideoFrame}>
+                  {Platform.OS === 'web' && exerciseVideo ? (
+                    React.createElement('iframe' as any, {
+                      key: 'exercise-' + selected.id + '-' + exerciseVideo.id,
+                      title: exerciseVideo.title,
+                      src: `https://www.youtube.com/embed/${exerciseVideo.id}?playsinline=1&rel=0`,
+                      width: '100%',
+                      height: '100%',
+                      style: { width: '100%', height: '205px', border: 0 },
+                      allow:
+                        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+                      allowFullScreen: true,
+                      referrerPolicy: 'strict-origin-when-cross-origin',
+                    })
+                  ) : (
+                    <View style={s.videoPlaceholder}>
+                      <Text style={s.videoPlaceholderIcon}>
+                        {selected.level === 'Avanzado' ? '⚠' : '▶'}
+                      </Text>
+                      <Text style={s.videoPlaceholderText}>
+                        {exerciseVideo
+                          ? 'Abre KTBFX desde el navegador para reproducir esta demostración.'
+                          : selected.level === 'Avanzado'
+                          ? 'Movimiento avanzado: aprende este patrón con supervisión presencial.'
+                          : 'Todavía no hay una demostración validada para este ejercicio.'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={s.caption}>
+                  {exerciseVideo
+                    ? `${exerciseVideo.title} · ${exerciseVideo.note}`
+                    : selected.level === 'Avanzado'
+                    ? 'Por seguridad, prioriza la práctica sin carga y acompañada por un profesional.'
+                    : 'No se asignan videos genéricos para evitar mostrar una técnica incorrecta.'}
+                </Text>
+              </View>
+
+              <MovementArt move={selected} large />
+
+              <Text style={s.detailLead}>{selected.description}</Text>
+
+              <View style={s.detailActionRow}>
+                <Pressable
+                  style={({ pressed }) => [s.primaryBtnFlex, pressed && s.pressedBtn]}
+                  onPress={() => {
+                    playTabSound();
+                    addToRoutine(selected.id);
+                  }}
+                >
+                  <Text style={s.primaryBtnText}>＋ A MI RUTINA</Text>
+                </Pressable>
+                <Pressable
+                  style={({ pressed }) => [
+                    s.secondaryBtnFlex,
+                    favorites.includes(selected.id) && s.secondaryBtnActive,
+                    pressed && s.pressedSoft,
+                  ]}
+                  onPress={() => {
+                    playTabSound();
+                    toggleFav(selected.id);
+                  }}
+                >
+                  <Text
+                    style={[
+                      s.secondaryBtnText,
+                      favorites.includes(selected.id) && { color: COLORS.accent },
+                    ]}
+                  >
+                    {favorites.includes(selected.id) ? '★ FAVORITO' : '☆ FAVORITO'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Text style={s.section}>KETTLEBELL Y CARGA</Text>
+              <View style={s.infoPanel}>
+                <Text style={s.body}>{selected.loadGuide}</Text>
+              </View>
+
+              <Text style={s.section}>PASOS DE EJECUCIÓN</Text>
+              {selected.level === 'Avanzado' ? (
+                <View style={s.warningCard}>
+                  <Text style={s.warningTitle}>TÉCNICA AVANZADA</Text>
+                  <Text style={s.warningBody}>{selected.safety}</Text>
+                </View>
+              ) : (
+                selected.steps.map((stepText, idx) => (
+                  <View key={idx} style={s.stepRow}>
+                    <View style={s.stepNumBox}>
+                      <Text style={s.stepNumText}>{String(idx + 1).padStart(2, '0')}</Text>
+                    </View>
+                    <Text style={s.stepText}>{stepText}</Text>
+                  </View>
+                ))
+              )}
+
+              <View style={s.warningCard}>
+                <Text style={s.warningTitle}>RECORDATORIO DE SEGURIDAD</Text>
+                <Text style={s.warningBody}>{selected.safety}</Text>
+              </View>
+            </>
+          ) : tab === 'home' ? (
+            <>
+              {/* Hero Card with Studio Kettlebell Photography */}
+              <View style={s.heroCard}>
+                <Image source={HERO_IMG} style={s.fullBgImage} resizeMode="cover" />
+                <View style={s.heroScrim} />
+                <View style={s.heroContent}>
+                  <View style={s.versionChip}>
+                    <Text style={s.versionChipText}>KTBFX 3.0 · SISTEMA DE ENTRENAMIENTO</Text>
+                  </View>
+                  <Text style={s.heroTitle}>ENTRENA.{'\n'}DOMINA.{'\n'}EVOLUCIONA.</Text>
+                  <Text style={s.heroSubtitle}>
+                    Guías paso a paso, intervalos inteligentes y control de progreso con técnica.
+                  </Text>
+                  <View style={s.heroBtnRow}>
+                    <Pressable
+                      style={({ pressed }) => [s.primaryBtnFlex, pressed && s.pressedBtn]}
+                      onPress={() => navigateTo('library')}
+                    >
+                      <Text style={s.primaryBtnText}>BIBLIOTECA  ↗</Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [s.heroGhostBtn, pressed && s.pressedSoft]}
+                      onPress={() => navigateTo('routine')}
+                    >
+                      <Text style={s.heroGhostBtnText}>MI RUTINA</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+
+              {/* Key Metrics Row */}
+              <View style={s.statsRow}>
+                <View style={s.statTile}>
+                  <Text style={s.statValue}>{moves.length}</Text>
+                  <Text style={s.statLabel}>MOVIMIENTOS</Text>
+                </View>
+                <View style={s.statTile}>
+                  <Text style={s.statValue}>{categories.length - 1}</Text>
+                  <Text style={s.statLabel}>CATEGORÍAS</Text>
+                </View>
+                <View style={s.statTile}>
+                  <Text style={[s.statValue, { color: COLORS.accent }]}>{sessions.length}</Text>
+                  <Text style={s.statLabel}>SESIONES</Text>
+                </View>
+              </View>
+
+              {/* Quick Category Shortcuts */}
+              <Text style={s.section}>EMPIEZA POR AQUÍ</Text>
+              <View style={s.quickGrid}>
+                {QUICK_CATEGORIES.map((item) => {
+                  const count = moves.filter((m) => m.category === item.category).length;
+                  return (
+                    <Pressable
+                      key={item.category}
+                      onPress={() => {
+                        playTabSound();
+                        setCategory(item.category);
+                        setLevelFilter('Todos');
+                        setTab('library');
+                      }}
+                      style={({ pressed }) => [s.quickCard, pressed && s.pressedSoft]}
+                    >
+                      <View style={s.quickTop}>
+                        <View style={s.quickIconBox}>
+                          <Text style={s.quickIcon}>{item.icon}</Text>
+                        </View>
+                        <Text style={s.quickCount}>{count}</Text>
+                      </View>
+                      <Text style={s.quickTitle}>{item.title}</Text>
+                      <Text style={s.quickSub}>{item.subtitle}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Safety Notice */}
+              <View style={s.warningCard}>
+                <Text style={s.warningTitle}>ENTRENAMIENTO SEGURO</Text>
+                <Text style={s.warningBody}>
+                  Calienta antes de entrenar, usa cargas ligeras o practica sin peso y detente si
+                  aparece dolor, mareo o agotamiento.
+                </Text>
+              </View>
+
+              {/* Featured Movements */}
+              <View style={s.sectionHeaderRow}>
+                <Text style={s.sectionInline}>MOVIMIENTOS DESTACADOS</Text>
+                <Pressable onPress={() => navigateTo('library')}>
+                  <Text style={s.sectionLink}>Ver todos  ›</Text>
+                </Pressable>
+              </View>
+              {moves.slice(0, 4).map(renderMoveCard)}
+
+              <Pressable
+                style={({ pressed }) => [s.outlineBtn, pressed && s.pressedSoft]}
+                onPress={() => navigateTo('library')}
+              >
+                <Text style={s.outlineBtnText}>EXPLORAR LOS {moves.length} MOVIMIENTOS</Text>
+              </Pressable>
+
+              {/* Clean APK Download Banner */}
+              <Pressable
+                style={({ pressed }) => [s.apkCard, pressed && s.pressedSoft]}
+                onPress={openApkDownload}
+              >
+                <View style={s.apkTextCol}>
+                  <Text style={s.kicker}>ANDROID · INSTALADOR DIRECTO</Text>
+                  <Text style={s.apkTitle}>Descargar APK de KTBFX</Text>
+                  <Text style={s.caption}>Versión publicada en GitHub Releases.</Text>
+                </View>
+                <View style={s.apkArrowBox}>
+                  <Text style={s.apkArrow}>↧</Text>
+                </View>
+              </Pressable>
+            </>
+          ) : tab === 'library' ? (
+            <>
+              <View style={s.pageBanner}>
+                <Image source={RACK_IMG} style={s.fullBgImage} resizeMode="cover" />
+                <View style={s.pageBannerScrim} />
+                <View style={s.pageBannerBody}>
+                  <Text style={s.kicker}>KTBFX / BIBLIOTECA</Text>
+                  <Text style={s.pageTitle}>MOVIMIENTOS</Text>
+                  <Text style={s.caption}>
+                    {filtered.length} de {moves.length} ejercicios disponibles
+                  </Text>
+                </View>
+              </View>
+
+              <View style={s.searchWrap}>
+                <Text style={s.searchIcon}>⌕</Text>
+                <TextInput
+                  style={s.searchInput}
+                  placeholder="Buscar ejercicio, categoría o músculo..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={query}
+                  onChangeText={setQuery}
+                />
+                {!!query && (
+                  <Pressable onPress={() => setQuery('')} style={s.searchClear}>
+                    <Text style={s.searchClearText}>×</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.chipsRow}
+              >
+                {categories.map((c) => (
+                  <Pressable
+                    key={c}
+                    onPress={() => {
+                      playTabSound();
+                      setCategory(c);
+                    }}
+                    style={[s.chip, category === c && s.chipOn]}
+                  >
+                    <Text style={[s.chipText, category === c && s.chipTextOn]}>{c}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.levelChipsRow}
+              >
+                {LEVEL_FILTERS.map((lvl) => (
+                  <Pressable
+                    key={lvl}
+                    onPress={() => {
+                      playTabSound();
+                      setLevelFilter(lvl);
+                    }}
+                    style={[s.levelChip, levelFilter === lvl && s.levelChipOn]}
+                  >
+                    <Text style={[s.levelChipText, levelFilter === lvl && s.levelChipTextOn]}>
+                      {lvl}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              {filtered.length === 0 ? (
+                <View style={s.emptyBox}>
+                  <Text style={s.emptyIcon}>◎</Text>
+                  <Text style={s.emptyTitle}>Sin resultados</Text>
+                  <Text style={s.muted}>Prueba con otra palabra clave o cambia los filtros.</Text>
+                  <Pressable
+                    style={s.outlineBtn}
+                    onPress={() => {
+                      setQuery('');
+                      setCategory('Todos');
+                      setLevelFilter('Todos');
+                    }}
+                  >
+                    <Text style={s.outlineBtnText}>LIMPIAR FILTROS</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                filtered.map(renderMoveCard)
+              )}
+            </>
+          ) : tab === 'photos' ? (
+            <>
+              <Text style={s.kicker}>KTBFX / GALERÍA</Text>
+              <Text style={s.pageTitle}>FOTOS DE KETTLEBELL</Text>
+              <Text style={s.body}>
+                Fotografías de referencia con licencia abierta. Toca cualquier tarjeta para ver su
+                fuente original, autor y licencia.
+              </Text>
+              <View style={s.galleryGrid}>
+                {galleryPhotos.map((photo, i) => (
+                  <Pressable
+                    key={i}
+                    style={({ pressed }) => [s.galleryCard, pressed && s.pressedSoft]}
+                    onPress={() =>
+                      Linking.openURL(photo.source).catch(() =>
+                        Alert.alert('No se pudo abrir la fuente', 'Comprueba tu conexión e inténtalo de nuevo.'),
+                      )
+                    }
+                  >
+                    <Image source={{ uri: photo.uri }} style={s.galleryPhoto} resizeMode="cover" />
+                    <View style={s.galleryCaption}>
+                      <Text style={s.galleryTitle} numberOfLines={2}>
+                        {photo.title}
+                      </Text>
+                      <Text style={s.gallerySub} numberOfLines={1}>
+                        {photo.caption}
+                      </Text>
+                      <Text style={s.galleryCredit} numberOfLines={1}>
+                        {photo.credit}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={s.footnote}>
+                Fuentes: Wikimedia Commons. Se conservan créditos y enlaces a cada licencia
+                Creative Commons. Requiere conexión a internet.
+              </Text>
+            </>
+          ) : tab === 'routine' ? (
+            <>
+              <View style={s.sectionHeaderRow}>
+                <View>
+                  <Text style={s.kicker}>KTBFX / ENTRENAMIENTO</Text>
+                  <Text style={s.pageTitle}>MI RUTINA</Text>
+                </View>
+                <View style={s.countBadge}>
+                  <Text style={s.countBadgeText}>{routine.length}</Text>
+                </View>
+              </View>
+
+              {/* Smart Timer Console */}
+              <View
+                style={[
+                  s.timerCard,
+                  timerMode === 'interval' &&
+                    (isRestPhase ? s.timerCardRest : s.timerCardWork),
+                ]}
+              >
+                <View style={s.modeSwitch}>
+                  <Pressable
+                    style={[s.modeTab, timerMode === 'interval' && s.modeTabOn]}
+                    onPress={() => {
+                      playTabSound();
+                      setRunning(false);
+                      setTimerMode('interval');
+                      setIntervalPhase('work');
+                      setIntervalRemaining(workDuration);
+                      setRounds(0);
+                    }}
+                  >
+                    <Text style={[s.modeTabText, timerMode === 'interval' && s.modeTabTextOn]}>
+                      INTERVALOS
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[s.modeTab, timerMode === 'stopwatch' && s.modeTabOn]}
+                    onPress={() => {
+                      playTabSound();
+                      setRunning(false);
+                      setTimerMode('stopwatch');
+                      setSeconds(0);
+                    }}
+                  >
+                    <Text style={[s.modeTabText, timerMode === 'stopwatch' && s.modeTabTextOn]}>
+                      CRONÓMETRO
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={[s.timerPhaseLabel, { color: timerColor }]}>
+                  {timerMode === 'stopwatch'
+                    ? 'TIEMPO TOTAL DE SESIÓN'
+                    : isRestPhase
+                    ? `RONDA ${rounds + 1} · DESCANSO`
+                    : `RONDA ${rounds + 1} · ACTIVIDAD`}
+                </Text>
+
+                <Text style={[s.timerDisplay, { color: running ? timerColor : COLORS.text }]}>
+                  {fmt(timerMode === 'stopwatch' ? seconds : intervalRemaining)}
+                </Text>
+
+                {timerMode === 'interval' && (
+                  <View style={s.timerTrack}>
+                    <View
+                      style={[
+                        s.timerFill,
+                        { width: `${timerProgress}%`, backgroundColor: timerColor },
+                      ]}
+                    />
+                  </View>
+                )}
+
+                <View style={s.timerBtnRow}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      s.timerPrimaryBtn,
+                      { backgroundColor: isRestPhase ? COLORS.rest : COLORS.accent },
+                      pressed && s.pressedBtn,
+                    ]}
+                    onPress={() => {
+                      playTabSound();
+                      setRunning((v) => !v);
+                    }}
+                  >
+                    <Text style={s.timerPrimaryBtnText}>
+                      {running ? '❚❚  PAUSAR' : '▶  INICIAR'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [s.timerSecondaryBtn, pressed && s.pressedSoft]}
+                    onPress={() => {
+                      playTabSound();
+                      setRunning(false);
+                      setSeconds(0);
+                      setIntervalPhase('work');
+                      setIntervalRemaining(workDuration);
+                      setRounds(0);
+                      Speech.stop();
+                    }}
+                  >
+                    <Text style={s.timerSecondaryBtnText}>↺</Text>
+                  </Pressable>
+                </View>
+
+                {timerMode === 'interval' && (
+                  <>
+                    <Pressable
+                      style={({ pressed }) => [s.skipBtn, pressed && s.pressedSoft]}
+                      onPress={() => {
+                        playTabSound();
+                        if (intervalPhase === 'work') {
+                          setIntervalPhase('rest');
+                          setIntervalRemaining(restDuration);
+                          if (soundEnabled) Speech.speak('Descanso', { language: 'es-ES' });
+                        } else {
+                          setIntervalPhase('work');
+                          setIntervalRemaining(workDuration);
+                          setRounds((v) => v + 1);
+                          if (soundEnabled) Speech.speak('Comienza', { language: 'es-ES' });
+                        }
+                      }}
+                    >
+                      <Text style={s.skipBtnText}>
+                        Saltar a {intervalPhase === 'work' ? 'descanso' : 'actividad'}  ↗
+                      </Text>
+                    </Pressable>
+
+                    <Text style={s.timerSubLabel}>PRESETS RÁPIDOS</Text>
+                    <View style={s.presetRow}>
+                      {TIMER_PRESETS.map((preset) => {
+                        const active =
+                          workDuration === preset.work && restDuration === preset.rest;
+                        return (
+                          <Pressable
+                            key={preset.label}
+                            style={[s.presetChip, active && s.presetChipOn]}
+                            onPress={() => applyPreset(preset.work, preset.rest)}
+                          >
+                            <Text style={[s.presetChipText, active && s.presetChipTextOn]}>
+                              {preset.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <View style={s.adjustGrid}>
+                      <View style={s.adjustTile}>
+                        <Text style={s.adjustTitle}>ACTIVIDAD</Text>
+                        <Text style={s.adjustValue}>{workDuration}s</Text>
+                        <View style={s.adjustControls}>
+                          <Pressable
+                            style={s.adjustBtn}
+                            onPress={() => {
+                              setWorkDuration((v) => {
+                                const next = Math.max(10, v - 5);
+                                if (intervalPhase === 'work' && !running) setIntervalRemaining(next);
+                                return next;
+                              });
+                            }}
+                          >
+                            <Text style={s.adjustBtnText}>−5</Text>
+                          </Pressable>
+                          <Pressable
+                            style={s.adjustBtn}
+                            onPress={() => {
+                              setWorkDuration((v) => {
+                                const next = Math.min(180, v + 5);
+                                if (intervalPhase === 'work' && !running) setIntervalRemaining(next);
+                                return next;
+                              });
+                            }}
+                          >
+                            <Text style={s.adjustBtnText}>+5</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                      <View style={s.adjustTile}>
+                        <Text style={s.adjustTitle}>DESCANSO</Text>
+                        <Text style={[s.adjustValue, { color: COLORS.rest }]}>{restDuration}s</Text>
+                        <View style={s.adjustControls}>
+                          <Pressable
+                            style={s.adjustBtn}
+                            onPress={() => {
+                              setRestDuration((v) => {
+                                const next = Math.max(10, v - 5);
+                                if (intervalPhase === 'rest' && !running) setIntervalRemaining(next);
+                                return next;
+                              });
+                            }}
+                          >
+                            <Text style={s.adjustBtnText}>−5</Text>
+                          </Pressable>
+                          <Pressable
+                            style={s.adjustBtn}
+                            onPress={() => {
+                              setRestDuration((v) => {
+                                const next = Math.min(180, v + 5);
+                                if (intervalPhase === 'rest' && !running) setIntervalRemaining(next);
+                                return next;
+                              });
+                            }}
+                          >
+                            <Text style={s.adjustBtnText}>+5</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                <Pressable
+                  style={({ pressed }) => [s.voiceToggle, pressed && s.pressedSoft]}
+                  onPress={() => {
+                    setSoundEnabled((v) => {
+                      const next = !v;
+                      if (next) Speech.speak('Alertas de voz activadas', { language: 'es-ES' });
+                      else Speech.stop();
+                      return next;
+                    });
+                  }}
+                >
+                  <Text style={s.voiceToggleText}>
+                    {soundEnabled ? '🔊  Alertas de voz activadas' : '🔇  Alertas de voz silenciadas'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* Routine Exercises List */}
+              <View style={s.sectionHeaderRow}>
+                <Text style={s.sectionInline}>EJERCICIOS SELECCIONADOS</Text>
+                <Pressable onPress={() => navigateTo('library')}>
+                  <Text style={s.sectionLink}>+ Añadir</Text>
+                </Pressable>
+              </View>
+
+              {routine.length === 0 ? (
+                <View style={s.emptyBox}>
+                  <Text style={s.emptyIcon}>＋</Text>
+                  <Text style={s.emptyTitle}>Tu rutina está vacía</Text>
+                  <Text style={s.muted}>Añade ejercicios desde la biblioteca.</Text>
+                </View>
+              ) : (
+                routine.map((id, i) => {
+                  const m = moves.find((x) => x.id === id);
+                  if (!m) return null;
+                  return (
+                    <View key={id + i} style={s.routineRow}>
+                      <Pressable
+                        onPress={() => {
+                          playTabSound();
+                          setSelected(m);
+                        }}
+                        style={s.routineMain}
+                      >
+                        <MovementArt move={m} compact />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.routineTitle} numberOfLines={1}>
+                            {m.name}
+                          </Text>
+                          <Text style={s.caption} numberOfLines={1}>
+                            {m.level} · {m.focus}
+                          </Text>
+                        </View>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setRoutine((v) => v.filter((_, j) => j !== i))}
+                        style={s.removeBtn}
+                      >
+                        <Text style={s.removeBtnText}>Quitar</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })
+              )}
+
+              <Pressable
+                style={({ pressed }) => [s.primaryBtn, pressed && s.pressedBtn]}
+                onPress={complete}
+              >
+                <Text style={s.primaryBtnText}>FINALIZAR Y GUARDAR SESIÓN</Text>
+              </Pressable>
+              <Text style={s.footnote}>
+                Las alertas de voz requieren que el volumen multimedia del dispositivo esté activo.
+              </Text>
+            </>
+          ) : tab === 'music' ? (
+            <>
+              <View style={s.musicHeroCard}>
+                <Image source={MUSIC_IMG} style={s.fullBgImage} resizeMode="cover" />
+                <View style={s.musicHeroScrim} />
+                <View style={s.musicHeroBody}>
+                  <Text style={s.kicker}>KTBFX / SOUND SYSTEM</Text>
+                  <Text style={s.pageTitle}>MÚSICA PARA ENTRENAR</Text>
+                  <Text style={s.body}>
+                    Tu reproductor superior sigue sonando mientras cambias entre pestañas.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={s.infoPanel}>
+                <View style={s.playerLiveBadge}>
+                  <View style={s.playerDot} />
+                  <Text style={s.playerBadgeText}>REPRODUCTOR PERSISTENTE · TABATA 20/10</Text>
+                </View>
+                <Text style={[s.cardTitle, { marginTop: 10 }]}>Controla tu ritmo de sesión</Text>
+                <Text style={s.body}>
+                  Pega cualquier enlace o ID de YouTube en el reproductor superior. Para detener el
+                  audio, pausa el vídeo directamente.
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [s.primaryBtn, pressed && s.pressedBtn]}
+                  onPress={() => {
+                    applyPreset(20, 10);
+                    setTab('routine');
+                  }}
+                >
+                  <Text style={s.primaryBtnText}>ACTIVAR TEMPORIZADOR TABATA 20/10  →</Text>
+                </Pressable>
+              </View>
+
+              <Text style={s.footnote}>
+                El reproductor pertenece a YouTube y requiere conexión a internet. La inserción
+                depende de la configuración de cada vídeo.
+              </Text>
+            </>
+          ) : tab === 'progress' ? (
+            <>
+              <Text style={s.kicker}>KTBFX / HISTORIAL</Text>
+              <Text style={s.pageTitle}>MI AVANCE</Text>
+
+              <View style={s.progressHero}>
+                <View style={s.progressHeroTop}>
+                  <View>
+                    <Text style={s.statLabel}>SESIONES COMPLETADAS</Text>
+                    <Text style={s.progressHeroNum}>{sessions.length}</Text>
+                  </View>
+                  <View style={s.currentTierIconBox}>
+                    <Text style={s.currentTierIcon}>
+                      {currentAchievement ? currentAchievement.icon : '🔒'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={s.cardTitle}>
+                  {currentAchievement ? `Nivel ${currentAchievement.name}` : 'Sin nivel todavía'}
+                </Text>
+                <Text style={s.caption}>
+                  {currentAchievement
+                    ? '¡Sigue sumando sesiones para desbloquear el siguiente rango!'
+                    : 'Completa tu primera sesión en Rutina para desbloquear tu primera insignia.'}
+                </Text>
+                {nextAchievement ? (
+                  <View style={s.progressBarWrap}>
+                    <View style={s.progressBarLabels}>
+                      <Text style={s.progressBarText}>
+                        PRÓXIMO: {nextAchievement.name.toUpperCase()}
+                      </Text>
+                      <Text style={[s.progressBarText, { color: COLORS.accent }]}>
+                        {sessions.length}/{nextAchievement.sessions}
+                      </Text>
+                    </View>
+                    <View style={s.progressTrack}>
+                      <View style={[s.progressFill, { width: `${achievementProgress}%` }]} />
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={[s.caption, { color: COLORS.accent, marginTop: 12 }]}>
+                    ¡Nivel máximo alcanzado! Excelente constancia.
+                  </Text>
+                )}
+              </View>
+
+              <Text style={s.section}>NIVELES DE LOGROS</Text>
+              {achievementLevels.map((item) => {
+                const unlocked = sessions.length >= item.sessions;
+                return (
+                  <View
+                    key={item.name}
+                    style={[s.achievementRow, unlocked && s.achievementRowUnlocked]}
+                  >
+                    <View style={[s.achIconWrap, unlocked && s.achIconWrapUnlocked]}>
+                      <Text style={[s.achievementIcon, !unlocked && s.achievementLocked]}>
+                        {unlocked ? item.icon : '🔒'}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.routineTitle}>{item.name}</Text>
+                      <Text style={s.caption}>
+                        {item.description} · {item.sessions} {item.sessions === 1 ? 'sesión' : 'sesiones'}
+                      </Text>
+                    </View>
+                    <View style={[s.achStatusPill, unlocked && s.achStatusPillOn]}>
+                      <Text style={[s.achStatusText, unlocked && s.achStatusTextOn]}>
+                        {unlocked ? item.badge : 'BLOQ.'}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+
+              <Text style={s.section}>HISTORIAL DE SESIONES</Text>
+              {sessions.length === 0 ? (
+                <View style={s.emptyBox}>
+                  <Text style={s.emptyIcon}>◷</Text>
+                  <Text style={s.emptyTitle}>Sin sesiones todavía</Text>
+                  <Text style={s.muted}>Finaliza un entrenamiento para registrar tu progreso.</Text>
+                </View>
+              ) : (
+                sessions.map((dateStr, i) => (
+                  <View key={i} style={s.historyRow}>
+                    <View style={s.historyNumBox}>
+                      <Text style={s.historyNumText}>#{sessions.length - i}</Text>
+                    </View>
+                    <Text style={s.historyDate}>{dateStr}</Text>
+                    <Text style={s.historyTag}>COMPLETADA</Text>
+                  </View>
+                ))
+              )}
+              <Text style={s.footnote}>
+                El progreso y los niveles se guardan de forma local en este dispositivo.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={s.kicker}>KTBFX / CUENTA LOCAL</Text>
+              <Text style={s.pageTitle}>MI PERFIL</Text>
+
+              <View style={s.profileCard}>
+                <View style={s.profileAvatarLarge}>
+                  <Text style={s.profileAvatarLargeText}>{profileInitial}</Text>
+                </View>
+                <Text style={s.profileName}>{profile || 'ATLETA'}</Text>
+                <Text style={s.caption}>
+                  {currentAchievement ? `Rango ${currentAchievement.name}` : 'Atleta en progreso'} · Perfil local
+                </Text>
+                <View style={s.profileStats}>
+                  <View style={s.profileStatItem}>
+                    <Text style={s.profileStatNum}>{sessions.length}</Text>
+                    <Text style={s.statLabel}>SESIONES</Text>
+                  </View>
+                  <View style={s.profileStatDivider} />
+                  <View style={s.profileStatItem}>
+                    <Text style={s.profileStatNum}>{favorites.length}</Text>
+                    <Text style={s.statLabel}>FAVORITOS</Text>
+                  </View>
+                  <View style={s.profileStatDivider} />
+                  <View style={s.profileStatItem}>
+                    <Text style={s.profileStatNum}>{routine.length}</Text>
+                    <Text style={s.statLabel}>EN RUTINA</Text>
+                  </View>
+                </View>
+              </View>
+
+              <Text style={s.section}>MIS FAVORITOS ({favorites.length})</Text>
+              {favorites.length === 0 ? (
+                <View style={s.emptyBox}>
+                  <Text style={s.emptyIcon}>☆</Text>
+                  <Text style={s.emptyTitle}>Aún no tienes favoritos</Text>
+                  <Text style={s.muted}>Toca la estrella en cualquier ejercicio para guardarlo.</Text>
+                </View>
+              ) : (
+                moves.filter((m) => favorites.includes(m.id)).map(renderMoveCard)
+              )}
+
+              <Pressable
+                style={({ pressed }) => [s.apkCard, pressed && s.pressedSoft]}
+                onPress={openApkDownload}
+              >
+                <View style={s.apkTextCol}>
+                  <Text style={s.kicker}>ANDROID APK</Text>
+                  <Text style={s.apkTitle}>Descargar KTBFX</Text>
+                  <Text style={s.caption}>Instala la app en tu teléfono Android.</Text>
+                </View>
+                <View style={s.apkArrowBox}>
+                  <Text style={s.apkArrow}>↧</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [s.logoutBtn, pressed && s.pressedSoft]}
+                onPress={logout}
+              >
+                <Text style={s.logoutBtnText}>CERRAR SESIÓN</Text>
+              </Pressable>
+              <Text style={s.footnote}>
+                Este perfil es solo local: no es una cuenta en línea y tus datos se conservan en el
+                dispositivo.
+              </Text>
+            </>
+          )}
+        </ScrollView>
+
+        {/* Bottom / Side Navigation */}
+        <View
+          style={[
+            s.nav,
+            Platform.OS === 'web' && {
+              width: '100%',
+              height: 68,
+              flexDirection: 'row',
+              borderLeftWidth: 0,
+              borderTopWidth: 1,
+              paddingVertical: 6,
+              paddingHorizontal: 6,
+            },
+          ]}
+        >
+          {NAV_ITEMS.map(([id, label, ico]) => {
+            const active = tab === id && !selected;
+            return (
+              <Pressable
+                key={id}
+                onPress={() => navigateTo(id)}
+                style={[s.navItem, active && s.navItemActive]}
+              >
+                <Text style={[s.navIcon, active && s.navIconActive]}>{ico}</Text>
+                <Text style={[s.navText, active && s.navTextActive]} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
 }
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#0b0b0d'},header:{paddingHorizontal:18,paddingVertical:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',backgroundColor:'#121215',borderBottomWidth:1,borderColor:'#29292d',gap:12},headerLogo:{width:42,height:42,borderRadius:10,backgroundColor:'#202025'},exerciseLogo:{position:'absolute',top:9,right:10,width:35,height:35,borderRadius:8,zIndex:3,backgroundColor:'#252127',borderWidth:1,borderColor:'#71313a'},exerciseLogoCompact:{width:19,height:19,top:3,right:3,borderRadius:4},brand:{color:'#fff',fontSize:29,fontWeight:'900',letterSpacing:3},tagline:{color:'#8d8d94',fontSize:8,letterSpacing:1},user:{color:'#ed3945',fontSize:11,fontWeight:'900'},content:{padding:17,paddingBottom:32},galleryGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginTop:18},galleryCard:{width:'48%',backgroundColor:'#19191d',borderRadius:12,overflow:'hidden',borderWidth:1,borderColor:'#303036',marginBottom:2},galleryPhoto:{width:'100%',height:175,backgroundColor:'#222'},galleryCaption:{padding:10},login:{padding:24,paddingTop:70},kicker:{color:'#ed3945',fontSize:10,fontWeight:'900',letterSpacing:1.7,marginBottom:8},hero:{color:'#fff',fontSize:29,fontWeight:'900',lineHeight:35,marginBottom:10},body:{color:'#c3c3c8',fontSize:14,lineHeight:22},muted:{color:'#92929a',fontSize:11,lineHeight:18,marginTop:5},heroBox:{backgroundColor:'#151518',borderRadius:18,borderWidth:1,borderColor:'#573038',padding:18,overflow:'hidden'},heroVisual:{height:155,marginTop:18,marginBottom:4,backgroundColor:'#21171b',borderRadius:14,borderWidth:1,borderColor:'#4a252c',alignItems:'center',justifyContent:'center',overflow:'hidden'},heroVisualRing:{position:'absolute',width:135,height:135,borderRadius:100,borderWidth:2,borderColor:'#71313a',opacity:.65},heroVisualMark:{position:'absolute',fontSize:112,fontWeight:'900',color:'#ed3945',opacity:.10},heroVisualBell:{alignItems:'center',justifyContent:'center',marginTop:4},heroVisualHandle:{width:48,height:30,borderWidth:7,borderColor:'#ed3945',borderBottomWidth:0,borderTopLeftRadius:24,borderTopRightRadius:24},heroVisualBody:{width:72,height:58,backgroundColor:'#d92331',borderRadius:22,borderWidth:2,borderColor:'#ff6570'},heroVisualCaption:{position:'absolute',bottom:10,color:'#d9a1a6',fontSize:8,fontWeight:'900',letterSpacing:2},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:9,marginBottom:8},quickCard:{width:'48%',flexGrow:1,backgroundColor:'#19191d',borderWidth:1,borderColor:'#34343b',borderRadius:12,padding:13,minHeight:100},quickIcon:{color:'#ed3945',fontSize:27,fontWeight:'900'},quickTitle:{color:'#fff',fontSize:11,fontWeight:'900',letterSpacing:1,marginTop:5},stats:{flexDirection:'row',justifyContent:'space-between',marginTop:18},statNum:{color:'#fff',fontSize:27,fontWeight:'900'},small:{color:'#85858d',fontSize:9,lineHeight:15,marginTop:12},primary:{backgroundColor:'#df2432',padding:15,borderRadius:10,alignItems:'center',marginTop:14},primarySmall:{backgroundColor:'#df2432',padding:12,borderRadius:9,alignItems:'center'},primaryText:{color:'#fff',fontSize:11,fontWeight:'900',letterSpacing:.7},section:{color:'#fff',fontSize:14,fontWeight:'900',letterSpacing:1,marginTop:23,marginBottom:12},card:{backgroundColor:'#19191d',borderRadius:13,overflow:'hidden',marginBottom:13,borderWidth:1,borderColor:'#303036'},image:{width:'100%',height:145,backgroundColor:'#222'},videoTop:{backgroundColor:'#df2432',padding:14,borderRadius:10,alignItems:'center',marginTop:14,marginBottom:4},videoTopText:{color:'#fff',fontSize:11,fontWeight:'900',letterSpacing:.8},realExercisePhoto:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},photoShade:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,0.27)'},photoReference:{position:'absolute',left:10,bottom:27,color:'#fff',fontSize:8,fontWeight:'900',letterSpacing:1,backgroundColor:'rgba(0,0,0,0.55)',padding:5,borderRadius:4},photoTitle:{position:'absolute',left:10,bottom:9,color:'#fff',fontSize:12,fontWeight:'900',textShadowColor:'#000',textShadowRadius:4},photoCredit:{position:'absolute',right:8,bottom:4,color:'#fff',fontSize:6,backgroundColor:'rgba(0,0,0,0.45)'},artPanel:{height:190,backgroundColor:'#19191f',alignItems:'center',justifyContent:'center',overflow:'hidden',borderBottomWidth:1,borderColor:'#34343d'},artPanelCompact:{width:57,height:52,borderRadius:7,borderBottomWidth:0,flexShrink:0},artGlyphCompact:{fontSize:25,top:0,left:4},artKettlebellCompact:{transform:[{scale:.48}],marginTop:0},artHidden:{display:'none'},artPanelLarge:{height:280,borderRadius:14,marginVertical:16,borderWidth:1,borderColor:'#34343d'},artGlow:{position:'absolute',width:180,height:180,borderRadius:100,backgroundColor:'#292027',opacity:.9},artGlyph:{color:'#f04450',fontSize:62,fontWeight:'900',position:'absolute',top:13,left:22,opacity:.22},artGlyphLarge:{fontSize:100,top:28,left:32},artKettlebell:{alignItems:'center',justifyContent:'center',marginTop:8},artHandle:{width:28,height:18,borderWidth:4,borderColor:'#ed3945',borderBottomWidth:0,borderTopLeftRadius:16,borderTopRightRadius:16},artBell:{width:43,height:37,backgroundColor:'#d92331',borderRadius:15,borderWidth:2,borderColor:'#ff6570'},artCaption:{color:'#f04450',fontSize:9,fontWeight:'900',letterSpacing:2,marginTop:9},artName:{color:'#fff',fontSize:13,fontWeight:'900',letterSpacing:1,marginTop:3},artMeta:{color:'#777780',fontSize:7,letterSpacing:1,marginTop:3},pad:{padding:13},cardTitle:{color:'#fff',fontSize:16,fontWeight:'900',marginTop:3},red:{color:'#f04450',fontSize:10,fontWeight:'900',marginTop:9},input:{backgroundColor:'#1b1b20',borderWidth:1,borderColor:'#3a3a42',borderRadius:10,padding:13,color:'#fff',marginTop:7},label:{color:'#fff',fontSize:10,fontWeight:'900',marginTop:17,letterSpacing:1},chip:{backgroundColor:'#25252b',paddingVertical:9,paddingHorizontal:12,borderRadius:20,borderWidth:1,borderColor:'#3c3c43'},chipOn:{backgroundColor:'#d92331',borderColor:'#d92331'},chipText:{color:'#fff',fontSize:10,fontWeight:'800'},detailImage:{width:'100%',height:210,borderRadius:14,marginVertical:16},step:{backgroundColor:'#1b1b20',color:'#dddde2',padding:13,borderRadius:9,marginBottom:7,fontSize:12,lineHeight:19},warning:{backgroundColor:'#2a191c',borderWidth:1,borderColor:'#74313a',borderRadius:12,padding:14,marginTop:17},outline:{borderWidth:1,borderColor:'#595960',padding:14,borderRadius:10,alignItems:'center',marginTop:12},routineRow:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#19191d',padding:9,borderRadius:10,marginBottom:8},thumb:{width:57,height:52,borderRadius:7},achievementCard:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:'#21191d',borderWidth:1,borderColor:'#71313a',borderRadius:12,padding:13,marginTop:12},achievementRow:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#19191d',borderRadius:10,padding:11,marginBottom:8,borderWidth:1,borderColor:'#303036'},achievementIcon:{fontSize:25,width:34,textAlign:'center'},achievementLocked:{opacity:.35},achievementStatus:{fontSize:8,fontWeight:'900',color:'#ed3945'},progressTrack:{height:9,backgroundColor:'#303036',borderRadius:8,overflow:'hidden',marginTop:8},progressFill:{height:9,backgroundColor:'#ed3945',borderRadius:8},musicInfo:{backgroundColor:'#19191d',padding:15,borderRadius:12,borderWidth:1,borderColor:'#3c3035',marginTop:16,marginBottom:12},musicBadge:{color:'#f04450',fontSize:9,fontWeight:'900',letterSpacing:1.2},musicWeb:{height:480,backgroundColor:'#151518',borderRadius:12,overflow:'hidden'},timer:{backgroundColor:'#19191d',padding:22,borderRadius:16,alignItems:'center',borderWidth:1,borderColor:'#37373d'},timerNum:{color:'#fff',fontSize:55,fontWeight:'900',fontVariant:['tabular-nums']},row:{flexDirection:'row',gap:9,alignItems:'center',marginTop:13},mainLayout:{flex:1,flexDirection:'row'},mainScroll:{flex:1},nav:{width:66,flexDirection:'column',backgroundColor:'#141417',borderLeftWidth:1,borderColor:'#29292e',paddingVertical:10,paddingHorizontal:5},navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:5,borderRadius:9},navIcon:{fontSize:20,color:'#777780'},navText:{fontSize:8,color:'#777780',fontWeight:'800',textAlign:'center'},navActive:{color:'#f04450'}});
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  loadingScreen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  loadingLogo: { width: 72, height: 72, borderRadius: 18 },
+
+  // Shared typography & controls
+  brand: { color: COLORS.text, fontSize: 22, fontWeight: '900', letterSpacing: 2.5 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  accentDot: { color: COLORS.accent },
+  tagline: { color: COLORS.textMuted, fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginTop: 1 },
+  kicker: { color: COLORS.accent, fontSize: 10, fontWeight: '800', letterSpacing: 1.6, marginBottom: 4 },
+  pageTitle: { color: COLORS.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.6, lineHeight: 33, marginBottom: 6 },
+  body: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 21 },
+  muted: { color: COLORS.textMuted, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  caption: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 17 },
+  footnote: { color: COLORS.textMuted, fontSize: 11, lineHeight: 17, marginTop: 14, marginBottom: 8 },
+  label: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 1.4, marginTop: 16, marginBottom: 6 },
+  section: { color: COLORS.text, fontSize: 13, fontWeight: '900', letterSpacing: 1.2, marginTop: 24, marginBottom: 12 },
+  sectionFirst: { color: COLORS.text, fontSize: 13, fontWeight: '900', letterSpacing: 1.2, marginTop: 4, marginBottom: 10 },
+  sectionInline: { color: COLORS.text, fontSize: 13, fontWeight: '900', letterSpacing: 1.2 },
+  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 12 },
+  sectionLink: { color: COLORS.accent, fontSize: 12, fontWeight: '800' },
+
+  pressedSoft: { opacity: 0.85, transform: [{ scale: 0.99 }] },
+  pressedBtn: { backgroundColor: COLORS.accentPressed, transform: [{ scale: 0.985 }] },
+
+  fullBgImage: { ...ABS_FILL, width: '100%', height: '100%' },
+
+  // Header
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+    gap: 10,
+  },
+  headerBrandGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLogo: { width: 40, height: 40, borderRadius: 11, borderWidth: 1, borderColor: COLORS.borderStrong },
+  headerVersionPill: {
+    backgroundColor: COLORS.accentDim,
+    borderColor: COLORS.accentBorder,
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  headerVersionText: { color: COLORS.accent, fontSize: 9, fontWeight: '900' },
+  userPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 4,
+    paddingLeft: 4,
+    paddingRight: 11,
+    maxWidth: 140,
+  },
+  userAvatar: {
+    width: 26,
+    height: 26,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarText: { color: COLORS.accentText, fontSize: 12, fontWeight: '900' },
+  userPillName: { color: COLORS.text, fontSize: 11, fontWeight: '800', flexShrink: 1 },
+
+  // Login screen
+  loginScroll: { padding: 16, paddingBottom: 40, gap: 16 },
+  loginBanner: {
+    borderRadius: RADIUS.xl,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    minHeight: 330,
+    padding: 20,
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+  },
+  loginBannerShade: { ...ABS_FILL, backgroundColor: 'rgba(9, 11, 9, 0.62)' },
+  loginBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, zIndex: 2 },
+  loginIcon: { width: 48, height: 48, borderRadius: 13, borderWidth: 1, borderColor: COLORS.borderStrong },
+  loginHeroText: { zIndex: 2, marginTop: 48 },
+  versionChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(182, 255, 46, 0.14)',
+    borderColor: COLORS.accentBorder,
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginBottom: 12,
+  },
+  versionChipText: { color: COLORS.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  loginHero: {
+    color: COLORS.text,
+    fontSize: 34,
+    fontWeight: '900',
+    lineHeight: 38,
+    letterSpacing: -0.9,
+    marginBottom: 8,
+  },
+  loginSubtitle: { color: '#D2DBD0', fontSize: 14, lineHeight: 20 },
+  loginFormCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+  },
+
+  // Buttons & inputs
+  input: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    color: COLORS.text,
+    fontSize: 14,
+  },
+  primaryBtn: {
+    backgroundColor: COLORS.accent,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  primaryBtnFlex: {
+    flex: 1,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: { color: COLORS.accentText, fontSize: 12, fontWeight: '900', letterSpacing: 0.7 },
+  secondaryBtnFlex: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnActive: { backgroundColor: COLORS.accentDim, borderColor: COLORS.accentBorder },
+  secondaryBtnText: { color: COLORS.text, fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
+  outlineBtn: {
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  outlineBtnText: { color: COLORS.text, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
+
+  // Persistent Player Dock
+  playerDock: {
+    width: '100%',
+    backgroundColor: '#0C0F0B',
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 9,
+    gap: 7,
+  },
+  playerHidden: {
+    position: 'absolute',
+    left: -10000,
+    top: 0,
+    width: 1,
+    height: 1,
+    opacity: 0,
+  },
+  playerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  playerLiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  playerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
+  playerBadgeText: { color: COLORS.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  playerToggleBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  playerToggleText: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800' },
+  playerFrameWrap: {
+    width: '100%',
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+    backgroundColor: '#151914',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  playerInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  playerInput: { flex: 1, paddingVertical: 9, paddingHorizontal: 12, fontSize: 12 },
+  playerApplyBtn: {
+    backgroundColor: COLORS.accent,
+    width: 42,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playerApplyText: { color: COLORS.accentText, fontSize: 14, fontWeight: '900' },
+
+  // Layout
+  mainLayout: { flex: 1, flexDirection: 'row' },
+  mainScroll: { flex: 1 },
+  content: { padding: 16, paddingBottom: 36 },
+
+  // Home Hero
+  heroCard: {
+    borderRadius: RADIUS.xl,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+    minHeight: 255,
+  },
+  heroScrim: { ...ABS_FILL, backgroundColor: 'rgba(9, 11, 9, 0.58)' },
+  heroContent: { padding: 20, justifyContent: 'flex-end', flex: 1 },
+  heroTitle: {
+    color: COLORS.text,
+    fontSize: 32,
+    fontWeight: '900',
+    lineHeight: 35,
+    letterSpacing: -0.9,
+    marginBottom: 8,
+  },
+  heroSubtitle: { color: '#D3DCD0', fontSize: 13, lineHeight: 19, maxWidth: '88%', marginBottom: 16 },
+  heroBtnRow: { flexDirection: 'row', gap: 10 },
+  heroGhostBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(19, 23, 18, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 247, 243, 0.28)',
+    paddingVertical: 13,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroGhostBtnText: { color: COLORS.text, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
+
+  // Stats row
+  statsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  statTile: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  statValue: { color: COLORS.text, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  statLabel: { color: COLORS.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 1.1, marginTop: 3 },
+
+  // Quick grid
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickCard: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 14,
+  },
+  quickTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  quickIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: COLORS.accentDim,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickIcon: { color: COLORS.accent, fontSize: 18, fontWeight: '900' },
+  quickCount: { color: COLORS.textMuted, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  quickTitle: { color: COLORS.text, fontSize: 13, fontWeight: '900', letterSpacing: 0.8 },
+  quickSub: { color: COLORS.textSecondary, fontSize: 11, marginTop: 2 },
+
+  // Warning & info panels
+  warningCard: {
+    backgroundColor: COLORS.warningDim,
+    borderWidth: 1,
+    borderColor: COLORS.warningBorder,
+    borderRadius: RADIUS.md,
+    padding: 14,
+    marginTop: 16,
+  },
+  warningTitle: { color: COLORS.warning, fontSize: 10, fontWeight: '900', letterSpacing: 1.4, marginBottom: 4 },
+  warningBody: { color: '#E3CFA6', fontSize: 12, lineHeight: 18 },
+  infoPanel: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 16,
+  },
+
+  // APK card
+  apkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    borderRadius: RADIUS.md,
+    padding: 16,
+    marginTop: 18,
+    gap: 12,
+  },
+  apkTextCol: { flex: 1 },
+  apkTitle: { color: COLORS.text, fontSize: 16, fontWeight: '900', marginBottom: 2 },
+  apkArrowBox: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  apkArrow: { color: COLORS.accentText, fontSize: 22, fontWeight: '900' },
+
+  // Movement Art & Cards
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  artPanel: {
+    height: 185,
+    backgroundColor: COLORS.surfaceElevated,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+  },
+  artPanelLarge: {
+    height: 250,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    marginBottom: 14,
+  },
+  artPanelCompact: {
+    width: 58,
+    height: 54,
+    borderRadius: RADIUS.xs,
+    flexShrink: 0,
+  },
+  realExercisePhoto: { ...ABS_FILL, width: '100%', height: '100%' },
+  photoShade: { ...ABS_FILL, backgroundColor: 'rgba(9, 11, 9, 0.42)' },
+  photoShadeLarge: { backgroundColor: 'rgba(9, 11, 9, 0.36)' },
+  artTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+    zIndex: 2,
+  },
+  exerciseLogo: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(9,11,9,0.55)',
+  },
+  artBottomBlock: { padding: 12, paddingTop: 24, backgroundColor: 'rgba(9, 11, 9, 0.56)', zIndex: 2 },
+  photoReference: { color: COLORS.accent, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, marginBottom: 2 },
+  photoTitle: { color: COLORS.white, fontSize: 18, fontWeight: '900', letterSpacing: -0.3 },
+  photoTitleLarge: { fontSize: 24, lineHeight: 28 },
+  photoCredit: { color: 'rgba(255,255,255,0.68)', fontSize: 9, marginTop: 2 },
+
+  levelBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  levelBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.9 },
+
+  cardBody: { padding: 13 },
+  cardMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  cardKicker: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 0.9, flex: 1 },
+  cardTitle: { color: COLORS.text, fontSize: 17, fontWeight: '900', marginBottom: 4 },
+  videoPill: {
+    backgroundColor: COLORS.accentDim,
+    borderColor: COLORS.accentBorder,
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  videoPillText: { color: COLORS.accent, fontSize: 9, fontWeight: '900' },
+  cardActionsRow: { flexDirection: 'row', gap: 9, alignItems: 'center' },
+  cardPrimaryBtn: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  cardPrimaryBtnText: { color: COLORS.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.7 },
+  favBtn: {
+    width: 42,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favBtnOn: { backgroundColor: COLORS.accentDim, borderColor: COLORS.accentBorder },
+  favBtnText: { color: COLORS.textSecondary, fontSize: 18 },
+  favBtnTextOn: { color: COLORS.accent },
+  cautionInline: { color: COLORS.warning, fontSize: 11, lineHeight: 16, marginTop: 8 },
+
+  // Detail View
+  backBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 14,
+  },
+  backBtnText: { color: COLORS.accent, fontSize: 12, fontWeight: '800' },
+  detailVideoBox: { marginBottom: 16 },
+  detailVideoFrame: {
+    width: '100%',
+    height: 205,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    marginBottom: 8,
+  },
+  videoPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 8 },
+  videoPlaceholderIcon: { color: COLORS.accent, fontSize: 28, fontWeight: '900' },
+  videoPlaceholderText: { color: COLORS.textSecondary, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  detailLead: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 22, marginBottom: 14 },
+  detailActionRow: { flexDirection: 'row', gap: 10 },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    padding: 13,
+    marginBottom: 8,
+  },
+  stepNumBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: COLORS.accentDim,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  stepNumText: { color: COLORS.accent, fontSize: 11, fontWeight: '900' },
+  stepText: { flex: 1, color: COLORS.text, fontSize: 13, lineHeight: 20 },
+
+  // Library Banner & Search
+  pageBanner: {
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    minHeight: 132,
+    marginBottom: 14,
+    justifyContent: 'flex-end',
+  },
+  pageBannerScrim: { ...ABS_FILL, backgroundColor: 'rgba(9, 11, 9, 0.62)' },
+  pageBannerBody: { padding: 16, zIndex: 2 },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  searchIcon: { color: COLORS.accent, fontSize: 18 },
+  searchInput: { flex: 1, color: COLORS.text, fontSize: 14, paddingVertical: 12 },
+  searchClear: { padding: 4 },
+  searchClearText: { color: COLORS.textMuted, fontSize: 20, fontWeight: '700' },
+  chipsRow: { gap: 8, paddingTop: 12, paddingBottom: 6 },
+  chip: {
+    backgroundColor: COLORS.surface,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  chipOn: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  chipText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '800' },
+  chipTextOn: { color: COLORS.accentText },
+  levelChipsRow: { gap: 8, paddingTop: 4, paddingBottom: 14 },
+  levelChip: {
+    backgroundColor: COLORS.bgSoft,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.xs,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  levelChipOn: { backgroundColor: COLORS.accentDim, borderColor: COLORS.accentBorder },
+  levelChipText: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700' },
+  levelChipTextOn: { color: COLORS.accent },
+
+  // Gallery
+  galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginTop: 16 },
+  galleryCard: {
+    width: '48%',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  galleryPhoto: { width: '100%', height: 155, backgroundColor: COLORS.surfaceElevated },
+  galleryCaption: { padding: 10 },
+  galleryTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800', marginBottom: 2 },
+  gallerySub: { color: COLORS.textSecondary, fontSize: 11 },
+  galleryCredit: { color: COLORS.textMuted, fontSize: 10, marginTop: 4 },
+
+  // Routine & Smart Timer
+  countBadge: {
+    minWidth: 38,
+    height: 38,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accentDim,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  countBadgeText: { color: COLORS.accent, fontSize: 15, fontWeight: '900' },
+  timerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    padding: 18,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  timerCardWork: { borderColor: COLORS.accentBorder },
+  timerCardRest: { borderColor: COLORS.restBorder },
+  modeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bg,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 4,
+    width: '100%',
+    marginBottom: 16,
+  },
+  modeTab: { flex: 1, paddingVertical: 8, borderRadius: RADIUS.pill, alignItems: 'center' },
+  modeTabOn: { backgroundColor: COLORS.surfaceElevated },
+  modeTabText: { color: COLORS.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  modeTabTextOn: { color: COLORS.accent },
+  timerPhaseLabel: { fontSize: 11, fontWeight: '900', letterSpacing: 1.5, marginBottom: 2 },
+  timerDisplay: {
+    fontSize: 64,
+    fontWeight: '900',
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+    marginVertical: 4,
+  },
+  timerTrack: {
+    width: '100%',
+    height: 7,
+    backgroundColor: COLORS.bg,
+    borderRadius: RADIUS.pill,
+    overflow: 'hidden',
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  timerFill: { height: 7, borderRadius: RADIUS.pill },
+  timerBtnRow: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 14 },
+  timerPrimaryBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timerPrimaryBtnText: { color: COLORS.accentText, fontSize: 13, fontWeight: '900', letterSpacing: 0.9 },
+  timerSecondaryBtn: {
+    width: 52,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timerSecondaryBtnText: { color: COLORS.text, fontSize: 20, fontWeight: '900' },
+  skipBtn: {
+    width: '100%',
+    marginTop: 10,
+    paddingVertical: 10,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+  },
+  skipBtnText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '800' },
+  timerSubLabel: {
+    alignSelf: 'flex-start',
+    color: COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, width: '100%' },
+  presetChip: {
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  presetChipOn: { backgroundColor: COLORS.accentDim, borderColor: COLORS.accentBorder },
+  presetChipText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '800' },
+  presetChipTextOn: { color: COLORS.accent },
+  adjustGrid: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 14 },
+  adjustTile: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    alignItems: 'center',
+  },
+  adjustTitle: { color: COLORS.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  adjustValue: { color: COLORS.accent, fontSize: 22, fontWeight: '900', marginVertical: 4, fontVariant: ['tabular-nums'] },
+  adjustControls: { flexDirection: 'row', gap: 8, width: '100%' },
+  adjustBtn: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.xs,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  adjustBtnText: { color: COLORS.text, fontSize: 12, fontWeight: '800' },
+  voiceToggle: {
+    width: '100%',
+    marginTop: 14,
+    paddingVertical: 11,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  voiceToggleText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '800' },
+
+  routineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 9,
+    borderRadius: RADIUS.md,
+    marginBottom: 9,
+  },
+  routineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  routineTitle: { color: COLORS.text, fontSize: 14, fontWeight: '800' },
+  removeBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.xs,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  removeBtnText: { color: COLORS.danger, fontSize: 11, fontWeight: '800' },
+
+  // Music
+  musicHeroCard: {
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    minHeight: 165,
+    marginBottom: 14,
+    justifyContent: 'flex-end',
+  },
+  musicHeroScrim: { ...ABS_FILL, backgroundColor: 'rgba(9, 11, 9, 0.6)' },
+  musicHeroBody: { padding: 18, zIndex: 2 },
+
+  // Progress & Achievements
+  progressHero: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    borderRadius: RADIUS.xl,
+    padding: 20,
+    marginTop: 8,
+  },
+  progressHeroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  progressHeroNum: { color: COLORS.accent, fontSize: 48, fontWeight: '900', lineHeight: 52, fontVariant: ['tabular-nums'] },
+  currentTierIconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: COLORS.accentDim,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  currentTierIcon: { fontSize: 30 },
+  progressBarWrap: { marginTop: 14 },
+  progressBarLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  progressBarText: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  progressTrack: { height: 9, backgroundColor: COLORS.bg, borderRadius: RADIUS.pill, overflow: 'hidden' },
+  progressFill: { height: 9, backgroundColor: COLORS.accent, borderRadius: RADIUS.pill },
+
+  achievementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    marginBottom: 9,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  achievementRowUnlocked: { borderColor: COLORS.accentBorder, backgroundColor: '#131910' },
+  achIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  achIconWrapUnlocked: { backgroundColor: COLORS.accentDim },
+  achievementIcon: { fontSize: 22 },
+  achievementLocked: { opacity: 0.4 },
+  achStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  achStatusPillOn: { backgroundColor: COLORS.accentDim, borderWidth: 1, borderColor: COLORS.accentBorder },
+  achStatusText: { color: COLORS.textMuted, fontSize: 9, fontWeight: '900' },
+  achStatusTextOn: { color: COLORS.accent },
+
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    padding: 12,
+    marginBottom: 8,
+  },
+  historyNumBox: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderRadius: RADIUS.xs,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  historyNumText: { color: COLORS.accent, fontSize: 11, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  historyDate: { flex: 1, color: COLORS.text, fontSize: 13, fontWeight: '700' },
+  historyTag: { color: COLORS.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+
+  // Profile
+  profileCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.xl,
+    padding: 22,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  profileAvatarLarge: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  profileAvatarLargeText: { color: COLORS.accentText, fontSize: 32, fontWeight: '900' },
+  profileName: { color: COLORS.text, fontSize: 24, fontWeight: '900', marginBottom: 4 },
+  profileStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+  },
+  profileStatItem: { flex: 1, alignItems: 'center' },
+  profileStatNum: { color: COLORS.text, fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  profileStatDivider: { width: 1, height: 28, backgroundColor: COLORS.border },
+  logoutBtn: {
+    borderWidth: 1,
+    borderColor: 'rgba(240, 101, 101, 0.35)',
+    backgroundColor: 'rgba(240, 101, 101, 0.08)',
+    paddingVertical: 14,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  logoutBtnText: { color: COLORS.danger, fontSize: 12, fontWeight: '900', letterSpacing: 0.8 },
+
+  // Empty state
+  emptyBox: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    padding: 24,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  emptyIcon: { color: COLORS.accent, fontSize: 28, marginBottom: 6 },
+  emptyTitle: { color: COLORS.text, fontSize: 16, fontWeight: '800' },
+
+  // Navigation
+  nav: {
+    width: 68,
+    flexDirection: 'column',
+    backgroundColor: COLORS.surface,
+    borderLeftWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 8,
+    paddingHorizontal: 5,
+    gap: 2,
+  },
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 4,
+  },
+  navItemActive: { backgroundColor: COLORS.accentDim },
+  navIcon: { fontSize: 18, color: COLORS.textMuted },
+  navIconActive: { color: COLORS.accent },
+  navText: { fontSize: 9, color: COLORS.textMuted, fontWeight: '800', textAlign: 'center' },
+  navTextActive: { color: COLORS.accent },
+});

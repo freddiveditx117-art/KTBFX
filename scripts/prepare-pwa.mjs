@@ -19,8 +19,8 @@ const manifest = {
   scope: base,
   display: 'standalone',
   orientation: 'portrait',
-  background_color: '#10110f',
-  theme_color: '#10110f',
+  background_color: '#090b09',
+  theme_color: '#090b09',
   icons: [{ src: base + 'icon.png', sizes: '1024x1024', type: 'image/png', purpose: 'any' }]
 };
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
@@ -35,7 +35,7 @@ const precache = filesIn(out)
   .filter((file) => file !== 'sw.js')
   .map((file) => base + file.replaceAll('\\', '/'));
 precache.unshift(base);
-const sw = `const CACHE = 'ktbfx-web-v1';
+const sw = `const CACHE = 'ktbfx-web-v2';
 const BASE = '${base}';
 const PRECACHE = ${JSON.stringify(precache)};
 self.addEventListener('install', (event) => {
@@ -73,6 +73,7 @@ fs.writeFileSync(path.join(out, 'sitemap.xml'), '<?xml version="1.0" encoding="U
 
 let html = fs.readFileSync(htmlPath, 'utf8');
 const headTags = `
+    <link rel="icon" type="image/png" href="${base}icon.png">
     <link rel="manifest" href="${base}manifest.webmanifest">
     <link rel="apple-touch-icon" href="${base}icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -98,16 +99,34 @@ html = html.replace('</head>', headTags + seoTags + '\n  </head>');
 const apkDownload = 'https://github.com/freddiveditx117-art/KTBFX/releases/download/ktbfx-achievements-v1.0.0/application-7068f176-dd6d-4adc-8198-96e509607bd1.apk';
 const apkButton = `
 <style>
-  #ktbfx-apk-download {
-    position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom));
-    z-index: 2147483000; display: inline-flex; align-items: center; justify-content: center;
-    padding: 12px 16px; border-radius: 999px; background: #b7f34a; color: #111;
-    font: 700 14px/1.2 system-ui, sans-serif; text-decoration: none;
-    box-shadow: 0 4px 18px rgba(0,0,0,.35); border: 1px solid rgba(0,0,0,.18);
+  #ktbfx-apk-wrap {
+    position: fixed; right: 12px; bottom: max(78px, calc(env(safe-area-inset-bottom) + 74px));
+    z-index: 2147483000; display: inline-flex; align-items: center; gap: 1px;
+    border-radius: 999px; background: #b6ff2e; color: #090c07;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); border: 1px solid rgba(9,12,7,.18);
+    overflow: hidden;
   }
-  #ktbfx-apk-download:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+  @media (min-width: 680px) {
+    #ktbfx-apk-wrap { right: 20px; bottom: 20px; }
+  }
+  #ktbfx-apk-download {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 8px 8px 8px 13px; color: #090c07;
+    font: 800 11px/1.2 system-ui, -apple-system, sans-serif; text-decoration: none;
+    letter-spacing: 0.03em;
+  }
+  #ktbfx-apk-close {
+    appearance: none; border: 0; background: transparent; color: #090c07;
+    font: 800 15px/1 system-ui, sans-serif; padding: 7px 10px 7px 3px; cursor: pointer;
+    opacity: 0.7;
+  }
+  #ktbfx-apk-close:hover { opacity: 1; }
+  #ktbfx-apk-download:focus-visible, #ktbfx-apk-close:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 </style>
-<a id="ktbfx-apk-download" href="${apkDownload}" download="KTBFX.apk" aria-label="Descargar aplicación KTBFX para Android">⬇ Descargar APK</a>
+<div id="ktbfx-apk-wrap">
+  <a id="ktbfx-apk-download" href="${apkDownload}" download="KTBFX.apk" aria-label="Descargar aplicación KTBFX para Android">↧ APK</a>
+  <button id="ktbfx-apk-close" type="button" aria-label="Ocultar aviso de APK" onclick="this.parentElement.remove()">×</button>
+</div>
 `;
 html = html.replace('</body>', apkButton + '\n' + '</body>');
 const registration = `

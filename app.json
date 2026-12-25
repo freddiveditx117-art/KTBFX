@@ -35,7 +35,7 @@
       ]
     },
     "splash": {
-      "backgroundColor": "#101010"
+      "backgroundColor": "#090b09"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -51,8 +51,8 @@
       "name": "KTBFX",
       "shortName": "KTBFX",
       "description": "Entrenamiento y registro de sesiones con kettlebell.",
-      "themeColor": "#10110f",
-      "backgroundColor": "#10110f"
+      "themeColor": "#090b09",
+      "backgroundColor": "#090b09"
     },
     "experiments": {
       "baseUrl": "/KTBFX"

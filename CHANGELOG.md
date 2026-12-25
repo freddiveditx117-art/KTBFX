@@ -1,5 +1,22 @@
 # Historial de cambios — KTBFX
 
+## 2026-12-25 — Actualización visual moderna (Edición 3.0)
+
+### Diseño e identidad
+- Nueva paleta unificada en **negro obsidiana (`#090B09`) + verde volt (`#B6FF2E`)**, alineada con el logotipo oficial `assets/icon.png`.
+- Nuevas imágenes fotográficas de estudio generadas para Inicio, Biblioteca y Música (`assets/hero-kettlebell.jpg`, `assets/kettlebell-rack.jpg`, `assets/music-pulse.jpg`).
+- Código modularizado y legible en `src/theme.ts`, `src/data/exercises.ts` y `App.tsx`.
+- Jerarquía tipográfica moderna, radios consistentes, contraste mejorado y estados de toque sutiles.
+
+### Mejoras de experiencia
+- **Reproductor persistente optimizado**: visible en Inicio y Música con botón desplegable "Cambiar video" para aprovechar mejor el espacio vertical.
+- **Biblioteca mejorada**: filtro adicional por nivel (`Principiante`, `Intermedio`, `Avanzado`), buscador con limpieza rápida, etiquetas de nivel en color e insignia `▶ VIDEO` en los movimientos con demostración.
+- **Favoritos rápidos**: botón de estrella integrado directamente en cada tarjeta de ejercicio.
+- **Temporizador inteligente renovado**: presets rápidos (`Tabata 20/10`, `30/30`, `40/20`, `45/15`), barra de progreso visual y colores distintos para Actividad (verde volt) y Descanso (azul celeste).
+- **Detalles de ejercicio más claros**: pasos numerados, acciones lado a lado y recordatorio de seguridad estilizado.
+- **Progreso y perfil renovados**: tarjetas de rango, resumen de sesiones/favoritos/rutina y botón de acceso rápido al APK.
+- **PWA y página web**: caché del service worker actualizado a `ktbfx-web-v2`, botón flotante de APK reposicionado para no tapar la navegación inferior (y con botón de cierre), y `docs/index.html` rediseñado.
+
 ## 2026-11-15 — Actualización de funciones y documentación
 
 ### Entrenamiento
