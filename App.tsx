@@ -137,7 +137,6 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [videoId, setVideoId] = useState(DEFAULT_VIDEO_ID);
   const [videoInput, setVideoInput] = useState('');
-  const [showVideoInput, setShowVideoInput] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const webHistoryReady = useRef(false);
@@ -410,7 +409,6 @@ export default function App() {
     }
     setVideoId(id);
     setVideoInput('');
-    setShowVideoInput(false);
   };
 
   const applyPreset = (work: number, rest: number) => {
@@ -584,7 +582,7 @@ export default function App() {
     );
   }
 
-  const playerVisible = tab === 'music' || tab === 'home';
+  const playerVisible = tab === 'music';
 
   return (
     <SafeAreaView style={[s.safe, webShellStyle]}>
@@ -619,7 +617,7 @@ export default function App() {
         </Pressable>
       </View>
 
-      {/* Persistent Integrated YouTube Player (Web) */}
+      {/* Persistent Integrated YouTube Player (Web — visible only on Música, active across tabs) */}
       {Platform.OS === 'web' && (
         <View
           style={[
@@ -632,19 +630,8 @@ export default function App() {
               <View style={s.playerDot} />
               <Text style={s.playerBadgeText}>♫ REPRODUCTOR · KTBFX</Text>
             </View>
-            <Pressable
-              onPress={() => {
-                playTabSound();
-                setShowVideoInput((v) => !v);
-              }}
-              style={({ pressed }) => [s.playerToggleBtn, pressed && s.pressedSoft]}
-            >
-              <Text style={s.playerToggleText}>
-                {showVideoInput || tab === 'music' ? 'Cerrar' : 'Cambiar video'}
-              </Text>
-            </Pressable>
           </View>
-          <View style={[s.playerFrameWrap, tab === 'music' ? { height: 210 } : { height: 158 }]}>
+          <View style={[s.playerFrameWrap, { height: 210 }]}>
             {React.createElement('iframe' as any, {
               key: videoId,
               title: 'Reproductor de vídeo KTBFX',
@@ -658,25 +645,23 @@ export default function App() {
               referrerPolicy: 'strict-origin-when-cross-origin',
             })}
           </View>
-          {(showVideoInput || tab === 'music') && (
-            <View style={s.playerInputRow}>
-              <TextInput
-                value={videoInput}
-                onChangeText={setVideoInput}
-                placeholder="Pega enlace de YouTube o ID (11 caract.)"
-                placeholderTextColor={COLORS.textMuted}
-                autoCapitalize="none"
-                style={[s.input, s.playerInput]}
-                onSubmitEditing={applyVideoInput}
-              />
-              <Pressable
-                style={({ pressed }) => [s.playerApplyBtn, pressed && s.pressedBtn]}
-                onPress={applyVideoInput}
-              >
-                <Text style={s.playerApplyText}>▶</Text>
-              </Pressable>
-            </View>
-          )}
+          <View style={s.playerInputRow}>
+            <TextInput
+              value={videoInput}
+              onChangeText={setVideoInput}
+              placeholder="Pega enlace de YouTube o ID (11 caract.)"
+              placeholderTextColor={COLORS.textMuted}
+              autoCapitalize="none"
+              style={[s.input, s.playerInput]}
+              onSubmitEditing={applyVideoInput}
+            />
+            <Pressable
+              style={({ pressed }) => [s.playerApplyBtn, pressed && s.pressedBtn]}
+              onPress={applyVideoInput}
+            >
+              <Text style={s.playerApplyText}>▶</Text>
+            </Pressable>
+          </View>
         </View>
       )}
 
@@ -1789,15 +1774,6 @@ const s = StyleSheet.create({
   playerLiveBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   playerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
   playerBadgeText: { color: COLORS.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
-  playerToggleBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-  },
-  playerToggleText: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800' },
   playerFrameWrap: {
     width: '100%',
     borderRadius: RADIUS.sm,

@@ -9,7 +9,7 @@
 - Jerarquía tipográfica moderna, radios consistentes, contraste mejorado y estados de toque sutiles.
 
 ### Mejoras de experiencia
-- **Reproductor persistente optimizado**: visible en Inicio y Música con botón desplegable "Cambiar video" para aprovechar mejor el espacio vertical.
+- **Reproductor persistente en Música**: visible únicamente en la pestaña Música para dejar el Inicio despejado, manteniendo la reproducción activa en segundo plano entre pestañas.
 - **Biblioteca mejorada**: filtro adicional por nivel (`Principiante`, `Intermedio`, `Avanzado`), buscador con limpieza rápida, etiquetas de nivel en color e insignia `▶ VIDEO` en los movimientos con demostración.
 - **Favoritos rápidos**: botón de estrella integrado directamente en cada tarjeta de ejercicio.
 - **Temporizador inteligente renovado**: presets rápidos (`Tabata 20/10`, `30/30`, `40/20`, `45/15`), barra de progreso visual y colores distintos para Actividad (verde volt) y Descanso (azul celeste).
