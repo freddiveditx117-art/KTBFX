@@ -2,6 +2,14 @@ name: Build KTBFX Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'App.tsx'
+      - 'app.json'
+      - 'package.json'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -57,17 +65,17 @@ jobs:
         run: |
           BUILD_URL="$(node -e "const x=require('./eas-build.json'); const b=Array.isArray(x)?x[0]:x; process.stdout.write(b.artifacts?.buildUrl || '')")"
           test -n "$BUILD_URL"
-          curl --fail --location --retry 3 "$BUILD_URL" --output KTBFX-2.0.0.apk
-          test -s KTBFX-2.0.0.apk
-          sha256sum KTBFX-2.0.0.apk | tee KTBFX-2.0.0.apk.sha256
-          file KTBFX-2.0.0.apk
+          curl --fail --location --retry 3 "$BUILD_URL" --output KTBFX-2.0.1.apk
+          test -s KTBFX-2.0.1.apk
+          sha256sum KTBFX-2.0.1.apk | tee KTBFX-2.0.1.apk.sha256
+          file KTBFX-2.0.1.apk
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KTBFX-2.0.0-Android-APK
+          name: KTBFX-2.0.1-Android-APK
           path: |
-            KTBFX-2.0.0.apk
-            KTBFX-2.0.0.apk.sha256
+            KTBFX-2.0.1.apk
+            KTBFX-2.0.1.apk.sha256
           if-no-files-found: error
           retention-days: 30
