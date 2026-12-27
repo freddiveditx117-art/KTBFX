@@ -1,10 +1,10 @@
-name: Build and publish KTBFX Android APK
+name: Build KTBFX Android APK
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ktbfx-android-release
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    name: Validate, build and publish signed APK
+    name: Validate and build signed APK
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -71,16 +71,3 @@ jobs:
             KTBFX-2.0.0.apk.sha256
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="ktbfx-v2.0.0"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KTBFX-2.0.0.apk KTBFX-2.0.0.apk.sha256 --clobber
-          else
-            gh release create "$TAG" KTBFX-2.0.0.apk KTBFX-2.0.0.apk.sha256 \
-              --title "KTBFX 2.0.0 — Android" \
-              --notes "Nueva compilación de KTBFX 2.0.0. Incluye ajustes de privacidad, reducción de permisos Android, retirada del navegador web integrado y avisos de entrenamiento seguro. APK generado mediante Expo EAS. Revisa el checksum SHA-256 antes de instalar."
-          fi
