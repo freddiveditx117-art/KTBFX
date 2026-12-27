@@ -7,7 +7,15 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "start:clear": "expo start --clear",
+    "start:dev": "expo start --dev-client",
+    "check:expo": "npx expo-doctor",
+    "build:dev:android": "npx eas-cli build --platform android --profile development",
+    "build:android:apk": "npx eas-cli build --platform android --profile preview",
+    "build:android:aab": "npx eas-cli build --platform android --profile production",
+    "build:ios": "npx eas-cli build --platform ios --profile production",
+    "build:ios:simulator": "npx eas-cli build --platform ios --profile ios-simulator"
   },
   "dependencies": {
     "expo": "~58.0.0",
@@ -18,7 +26,8 @@
     "expo-speech": "~58.0.4",
     "react-dom": "19.3.0",
     "react-native-web": "~0.21.4",
-    "@expo/metro-runtime": "~58.0.17"
+    "@expo/metro-runtime": "~58.0.17",
+    "expo-dev-client": "~58.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
