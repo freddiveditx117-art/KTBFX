@@ -46,13 +46,14 @@ El repositorio también contiene `packages/ktbfx-achievements`, un paquete para 
 
 ## Tecnologías
 
-- Expo SDK 58 (`expo ~58.0.0`)
+- Expo SDK 58 (`expo ~58.1.5`)
 - React 19.3.0
-- React Native 0.88.0
-- TypeScript 5.9
+- React Native 0.88.2
+- TypeScript 6.0.3
 - AsyncStorage 2.2.0
 - Expo Speech (`expo-speech ~58.0.4`)
-- Expo Development Client (`expo-dev-client ~58.0.0`)
+- Expo Splash Screen (`expo-splash-screen ~58.0.16`)
+- Expo Development Client (`expo-dev-client ~58.0.23`)
 - React Native Web para la versión web
 
 ## Ejecutar localmente
