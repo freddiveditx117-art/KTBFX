@@ -46,13 +46,14 @@ El repositorio también contiene `packages/ktbfx-achievements`, un paquete para 
 
 ## Tecnologías
 
-- Expo SDK 54
-- React 19.1
-- React Native 0.81.4
+- Expo SDK 58 (`expo ~58.0.0`)
+- React 19.3.0
+- React Native 0.88.0
 - TypeScript 5.9
-- AsyncStorage 2.2
-- React Native WebView 13.15
-- Expo Speech 14
+- AsyncStorage 2.2.0
+- Expo Speech (`expo-speech ~58.0.4`)
+- Expo Development Client (`expo-dev-client ~58.0.0`)
+- React Native Web para la versión web
 
 ## Ejecutar localmente
 
@@ -60,9 +61,12 @@ Requisitos: Node.js 22 recomendado y npm.
 
 ```bash
 npm install
+npx expo-doctor
 npx expo config --json
 npx expo start
 ```
+
+Para iniciar con el cliente de desarrollo de Expo, usa `npm run start:dev`. Para abrir la app en Expo Go, usa `npm start` y escanea el QR con Expo Go cuando las dependencias sean compatibles con ese cliente.
 
 Para abrir en Android con Expo:
 
@@ -92,9 +96,13 @@ El archivo `eas.json` define:
 Comandos:
 
 ```bash
-eas build --platform android --profile preview
-eas build --platform android --profile production
+npm run build:android:apk
+npm run build:android:aab
+npm run build:ios
+npm run build:ios:simulator
 ```
+
+Los comandos usan `npx eas-cli`, por lo que no necesitas instalar EAS CLI globalmente. Para compilar, inicia sesión en Expo con `npx eas-cli login`. La primera compilación puede solicitar configurar las credenciales de firma de Android o iOS.
 
 La compilación de producción genera el formato AAB configurado para Google Play. La publicación en Google Play es un paso separado.
 
