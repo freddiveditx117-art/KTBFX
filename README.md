@@ -76,6 +76,8 @@ npx expo start --android
 
 ## Compilación Android
 
+Consulta también la [guía completa de Expo y EAS](BUILD_EXPO.md) para iniciar el proyecto, validar dependencias y generar builds de Android e iOS.
+
 ### GitHub Actions
 El workflow `.github/workflows/build.yml` permite iniciar manualmente una compilación o ejecutarla al cambiar archivos de la app. Valida la configuración Expo, genera el proyecto Android nativo y construye un **APK debug** con Gradle. El APK se publica como artefacto de GitHub Actions durante 14 días.
 
