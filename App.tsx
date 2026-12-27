@@ -12,6 +12,7 @@ import {
   Linking,
   BackHandler,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Speech from 'expo-speech';
@@ -115,6 +116,9 @@ function MovementArt({
 }
 
 export default function App() {
+  const { width: screenWidth } = useWindowDimensions();
+  const isPhoneLayout = screenWidth < 600;
+  const isWideLayout = screenWidth >= 1100;
   const [tab, setTab] = useState<Tab>('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
@@ -494,7 +498,7 @@ export default function App() {
       ? ({
           width: '100%',
           height: '100dvh',
-          maxWidth: 500,
+          maxWidth: 1440,
           alignSelf: 'center',
           overflow: 'hidden',
           borderLeftWidth: 1,
@@ -669,15 +673,15 @@ export default function App() {
       <View
         style={[
           s.mainLayout,
-          Platform.OS === 'web' && ({ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' } as any),
+          { flexDirection: isPhoneLayout ? 'column' : 'row', flex: 1, minHeight: 0, width: '100%' },
         ]}
       >
         <ScrollView
           ref={scrollRef}
-          style={[s.mainScroll, Platform.OS === 'web' && ({ width: '100%', flex: 1, minHeight: 0 } as any)]}
+          style={[s.mainScroll, { width: '100%', flex: 1, minHeight: 0 }]}
           contentContainerStyle={[
             s.content,
-            Platform.OS === 'web' && { paddingBottom: 74 },
+            { paddingBottom: isPhoneLayout ? 18 : 36, paddingHorizontal: isWideLayout ? 28 : 16 },
           ]}
           keyboardShouldPersistTaps="handled"
         >
@@ -1539,15 +1543,17 @@ export default function App() {
         <View
           style={[
             s.nav,
-            Platform.OS === 'web' && {
-              width: '100%',
-              height: 68,
-              flexDirection: 'row',
-              borderLeftWidth: 0,
-              borderTopWidth: 1,
-              paddingVertical: 6,
-              paddingHorizontal: 6,
-            },
+            isPhoneLayout
+              ? {
+                  width: '100%', height: 68, flexDirection: 'row',
+                  borderLeftWidth: 0, borderTopWidth: 1,
+                  paddingVertical: 5, paddingHorizontal: 3, gap: 2,
+                }
+              : {
+                  width: isWideLayout ? 112 : 82, height: '100%', flexDirection: 'column',
+                  borderLeftWidth: 1, borderTopWidth: 0,
+                  paddingVertical: 10, paddingHorizontal: 5, gap: 4,
+                },
           ]}
         >
           {NAV_ITEMS.map(([id, label, ico]) => {
@@ -1556,10 +1562,13 @@ export default function App() {
               <Pressable
                 key={id}
                 onPress={() => navigateTo(id)}
-                style={[s.navItem, active && s.navItemActive]}
+                style={[s.navItem, isPhoneLayout ? s.navItemPhone : s.navItemSide, active && s.navItemActive]}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: active }}
               >
-                <Text style={[s.navIcon, active && s.navIconActive]}>{ico}</Text>
-                <Text style={[s.navText, active && s.navTextActive]} numberOfLines={1}>
+                <Text style={[s.navIcon, isPhoneLayout ? s.navIconPhone : s.navIconSide, active && s.navIconActive]}>{ico}</Text>
+                <Text style={[s.navText, isPhoneLayout ? s.navTextPhone : s.navTextSide, active && s.navTextActive]} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -2471,16 +2480,18 @@ const s = StyleSheet.create({
     gap: 2,
   },
   navItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    borderRadius: RADIUS.sm,
-    paddingVertical: 4,
+    flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3,
+    borderRadius: RADIUS.sm, paddingVertical: 5, paddingHorizontal: 2,
   },
+  navItemPhone: { flex: 1, minWidth: 0, paddingVertical: 4, gap: 2 },
+  navItemSide: { width: '100%', flex: 1, paddingVertical: 8, gap: 5 },
   navItemActive: { backgroundColor: COLORS.accentDim },
-  navIcon: { fontSize: 18, color: COLORS.textMuted },
+  navIcon: { color: COLORS.textMuted, textAlign: 'center', includeFontPadding: false },
+  navIconPhone: { fontSize: 21, lineHeight: 25 },
+  navIconSide: { fontSize: 23, lineHeight: 28 },
   navIconActive: { color: COLORS.accent },
-  navText: { fontSize: 9, color: COLORS.textMuted, fontWeight: '800', textAlign: 'center' },
+  navText: { color: COLORS.textMuted, fontWeight: '800', textAlign: 'center' },
+  navTextPhone: { fontSize: 9, lineHeight: 12, letterSpacing: -0.2 },
+  navTextSide: { fontSize: 10, lineHeight: 13 },
   navTextActive: { color: COLORS.accent },
 });
