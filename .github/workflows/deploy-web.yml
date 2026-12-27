@@ -28,6 +28,10 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Check Expo SDK compatibility
+        run: npx expo-doctor
+      - name: Validate Android native project generation
+        run: npx expo prebuild --platform android --no-install --clean
       - name: Validate Expo configuration
         run: npx expo config --json > expo-config.json
       - name: Export web app
